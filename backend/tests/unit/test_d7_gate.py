@@ -62,7 +62,8 @@ def test_rules_score_in_suspicious_band_fails_even_if_floor_low():
 
 
 DIR = {"id": "a", "kind": "move", "gmail_message_id": "18c2f0a1b2c3d4e5", "fingerprint": "f" * 64,
-       "label": "Cordon Quarantine", "nonce": "n", "expires_at": "2026-11-27T12:00:00Z"}
+       "label": "Cordon Quarantine", "nonce": "n", "expires_at": "2026-11-27T12:00:00Z",
+       "mailbox": "owner@gmail.com"}
 
 
 def test_directive_roundtrip_and_tamper_detection():
@@ -73,3 +74,27 @@ def test_directive_roundtrip_and_tamper_detection():
     assert not D.verify({**d, "query": "in:inbox"}, "s3cret")  # no extra fields, ever
     assert not D.verify({**d, "gmail_message_id": ["18c2f0a1b2c3d4e5"]}, "s3cret")
     assert not D.verify(d, "")  # no secret configured: nothing verifies
+
+
+def test_signature_is_hmac_over_the_seven_newline_joined_fields():
+    """The exact message Code.gs's verifySignature_ recomputes: same fields, same order."""
+    import hashlib
+    import hmac
+
+    d = D.build(DIR, "s3cret")
+    msg = "\n".join([d["id"], d["gmail_message_id"], d["kind"], d["label"], d["fingerprint"],
+                     d["expires_at"], d["mailbox"]])
+    assert d["sig"] == hmac.new(b"s3cret", msg.encode("utf-8"), hashlib.sha256).hexdigest()
+    assert D.verify(d, "s3cret")
+    assert not D.verify({**d, "mailbox": "someone-else@gmail.com"}, "s3cret")
+    assert not D.verify({**d, "kind": "undo"}, "s3cret")
+    assert not D.verify({k: v for k, v in d.items() if k != "sig"}, "s3cret")
+
+
+def test_newline_in_a_signed_field_is_refused():
+    import pytest
+
+    with pytest.raises(ValueError):
+        D.build({**DIR, "label": "Cordon\nQuarantine"}, "s3cret")
+    d = D.build(DIR, "s3cret")
+    assert not D.verify({**d, "mailbox": "owner@gmail.com\n"}, "s3cret")

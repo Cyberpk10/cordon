@@ -472,6 +472,10 @@ var D7_CALIBRATION_MAX = 300;
 var D7_CALIBRATION_BATCH = 10;
 var D7_RUN_BUDGET_MS = 4.5 * 60 * 1000;  // Apps Script stops a run at 6 minutes
 var GMAIL_ID_RE = /^[0-9a-f]{10,32}$/;
+// Script property holding the same value as the backend's D7_DIRECTIVE_SECRET. Never logged.
+var D7_SECRET_PROPERTY = 'D7_DIRECTIVE_SECRET';
+// The signed message: these fields joined by "\n", in this order (backend: directives.SIGNED_FIELDS).
+var D7_SIGNED_FIELDS = ['id', 'gmail_message_id', 'kind', 'label', 'fingerprint', 'expires_at', 'mailbox'];
 
 /** Run once from the editor: creates the label, records your address, starts the checkpoint
  * at "now" so older mail is never auto-moved (calibration covers that, read-only). */
@@ -481,6 +485,11 @@ function setupAutoQuarantine() {
   var props = PropertiesService.getUserProperties();
   if (!props.getProperty(D7_CHECKPOINT_PROPERTY)) {
     props.setProperty(D7_CHECKPOINT_PROPERTY, String(Math.floor(Date.now() / 1000)));
+  }
+  if (!PropertiesService.getScriptProperties().getProperty(D7_SECRET_PROPERTY)) {
+    Logger.log('WARNING: script property %s is not set. Every directive will be refused until it is ' +
+      '(Project Settings → Script properties; the same value as the backend\'s D7_DIRECTIVE_SECRET).',
+      D7_SECRET_PROPERTY);
   }
   Logger.log('Auto-quarantine ready for %s (label id %s). Next: runCalibration(), then enable it in Cordon, ' +
     'then add a time-driven trigger for cordonTick every 5 minutes.', mailbox, labelId);
@@ -550,6 +559,7 @@ function executeDirective_(apiKey, d, labelId) {
   ['query', 'q', 'ids', 'messages', 'gmail_message_ids'].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(d, k)) throw new Error('Directives never carry a query or a list.');
   });
+  verifySignature_(d);
   if (typeof d.gmail_message_id !== 'string' || !GMAIL_ID_RE.test(d.gmail_message_id)) {
     throw new Error('Directive must name one Gmail message id.');
   }
@@ -582,6 +592,25 @@ function executeDirective_(apiKey, d, labelId) {
     { directive: d, status: 'executed', detail: null });
   if (d.kind === 'move' && res.ok && res.body.insert_notice) insertNotice_(meta);
   return 'executed';
+}
+
+/** Refuse (throw) unless `d.sig` is Cordon's HMAC-SHA256 over D7_SIGNED_FIELDS joined by "\n",
+ * keyed with the D7_DIRECTIVE_SECRET script property. No secret set means nothing verifies. */
+function verifySignature_(d) {
+  var secret = PropertiesService.getScriptProperties().getProperty(D7_SECRET_PROPERTY);
+  if (!secret) throw new Error('D7_DIRECTIVE_SECRET script property is not set; refusing the directive.');
+  if (typeof d.sig !== 'string' || !/^[0-9a-f]{64}$/.test(d.sig)) throw new Error('Directive is not signed.');
+  var parts = D7_SIGNED_FIELDS.map(function (k) {
+    var v = d[k];
+    if (typeof v !== 'string' || v.indexOf('\n') >= 0) throw new Error('Directive field ' + k + ' is invalid.');
+    return v;
+  });
+  var bytes = Utilities.computeHmacSha256Signature(parts.join('\n'), secret, Utilities.Charset.UTF_8);
+  var expected = bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  // Compare every character so the time taken doesn't reveal how much matched.
+  var diff = expected.length ^ d.sig.length;
+  for (var i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ d.sig.charCodeAt(i);
+  if (diff !== 0) throw new Error('Directive signature does not match; refusing it.');
 }
 
 function report_(apiKey, d, status, detail) {

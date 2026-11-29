@@ -166,12 +166,14 @@ Anything less is shown as a recommendation and the message stays put.
 
 **How it executes.** For a qualifying message Cordon returns a signed directive naming exactly
 one Gmail message id. Before touching anything, the add-on:
-1. re-reads that one message and checks its sender and subject still match what Cordon
+1. recomputes the directive's HMAC-SHA256 signature with the shared secret and refuses it if
+   the signature is missing or wrong, so only a directive Cordon signed can move mail;
+2. re-reads that one message and checks its sender and subject still match what Cordon
    analyzed (aborts if not);
-2. asks Cordon to confirm right then (the kill switch, a halt or "disabled" stops it here);
-3. adds the label and removes INBOX on that one message (`users.messages.modify`; never a
+3. asks Cordon to confirm right then (the kill switch, a halt or "disabled" stops it here);
+4. adds the label and removes INBOX on that one message (`users.messages.modify`; never a
    thread, a query or a batch);
-4. reports back. Cordon notifies you in the app, and optionally with an email notice inserted
+5. reports back. Cordon notifies you in the app, and optionally with an email notice inserted
    into your inbox.
 
 More than the hourly cap (default 5) of qualifying messages halts auto-quarantine and alerts you
@@ -181,16 +183,20 @@ until you resume it.
 1. Paste the updated `appsscript.json` and `Code.gs` into your Apps Script project and save.
    The manifest enables the **Gmail** advanced service; if the editor asks, turn it on under
    **Services**.
-2. Run **`setupAutoQuarantine`** from the editor (function dropdown → Run). Google asks you to
+2. In **Project Settings → Script properties**, add `D7_DIRECTIVE_SECRET` with exactly the same
+   value as the backend's `D7_DIRECTIVE_SECRET`. Without it the add-on refuses every
+   directive. Script properties are visible to anyone who can edit the script, so keep the
+   project to yourself.
+3. Run **`setupAutoQuarantine`** from the editor (function dropdown → Run). Google asks you to
    re-authorize for `gmail.modify`; accept it for your own account. This creates the label and
    starts from "now", so older mail is never auto-moved.
-3. In Cordon, open **Settings → Auto-quarantine**, enter your Gmail address, and save.
-4. Run **`runCalibration`** from the editor. It reads up to 300 messages from the last 30 days
+4. In Cordon, open **Settings → Auto-quarantine**, enter your Gmail address, and save.
+5. Run **`runCalibration`** from the editor. It reads up to 300 messages from the last 30 days
    (read-only, nothing is moved) and Cordon reports exactly which ones would have been moved at
    your floor. If it stops for time, run it again; it continues.
-5. Review the report in Cordon. Raise the floor if anything there shouldn't move, then click
+6. Review the report in Cordon. Raise the floor if anything there shouldn't move, then click
    **Enable**. (Lowering the floor later turns it off until you recalibrate.)
-6. In the Apps Script editor, open **Triggers** (clock icon) → **Add Trigger**: function
+7. In the Apps Script editor, open **Triggers** (clock icon) → **Add Trigger**: function
    `cordonTick`, event source **Time-driven**, **Minutes timer**, **Every 5 minutes**.
 
 **Undo.**

@@ -246,9 +246,11 @@ Gmail only. No shadow mode: off until a one-shot calibration and an explicit ena
 - `service.py`: a passing gate gets a directive only if D7 is enabled, not halted, the kill switch
   (D5's) is off, the mailbox is in `D7_ALLOWED_MAILBOXES` (the CASA gate), the key's user is the
   policy owner, calibration covers the floor, and the hourly cap has room (over cap → halt +
-  alert). A directive (`directives.py`, HMAC with `D7_DIRECTIVE_SECRET`) names ONE Gmail message
-  id plus a sender+subject fingerprint; schemas are `extra="forbid"`, no list/query form exists.
-  The add-on re-checks the fingerprint, calls `/claim` (kill switch/halt re-checked, single use),
+  alert). A directive (`directives.py`) names ONE Gmail message id plus a sender+subject
+  fingerprint and the mailbox; schemas are `extra="forbid"`, no list/query form exists. `sig` is
+  HMAC-SHA256 (`D7_DIRECTIVE_SECRET`) over `SIGNED_FIELDS` joined by "\n"; Code.gs's
+  `verifySignature_` recomputes it from the same-named script property and refuses on mismatch,
+  so keep the two field lists identical. The add-on then re-checks the fingerprint, calls `/claim` (kill switch/halt re-checked, single use),
   does a message-level `users.messages.modify` (label + remove INBOX; never delete), reports
   `/result`. `MailboxAction` is the audit row; every step also writes an `AuditLogEntry`.
 - Undo (add-on button, app button queued to the next tick, or a manual drag back) restores INBOX,

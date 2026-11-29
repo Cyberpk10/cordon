@@ -1643,6 +1643,7 @@ class D7Directive(BaseModel):
     label: str
     nonce: str
     expires_at: str
+    mailbox: str
     sig: str
 
 

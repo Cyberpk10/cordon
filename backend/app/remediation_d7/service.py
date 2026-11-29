@@ -179,7 +179,7 @@ def directive_for(row: MailboxAction) -> dict:
     return D.build({
         "id": str(row.id), "kind": row.kind, "gmail_message_id": row.gmail_message_id,
         "fingerprint": row.fingerprint, "label": row.label, "nonce": row.nonce,
-        "expires_at": _iso(row.expires_at),
+        "expires_at": _iso(row.expires_at), "mailbox": row.mailbox_address,
     }, settings.d7_directive_secret)
 
 
@@ -268,8 +268,8 @@ def _row_for_directive(db: Session, account_id: uuid.UUID, d: dict) -> MailboxAc
     row = db.get(MailboxAction, row_id)
     if row is None or row.account_id != account_id:
         raise D7Error("Unknown directive.")
-    if (row.nonce, row.gmail_message_id, row.fingerprint, row.kind, row.label) != (
-        d["nonce"], d["gmail_message_id"], d["fingerprint"], d["kind"], d["label"]
+    if (row.nonce, row.gmail_message_id, row.fingerprint, row.kind, row.label, row.mailbox_address) != (
+        d["nonce"], d["gmail_message_id"], d["fingerprint"], d["kind"], d["label"], d["mailbox"]
     ):
         raise D7Error("Directive does not match the issued action.")
     return row
@@ -443,7 +443,9 @@ def pending_for_executor(db: Session, account_id: uuid.UUID, now: datetime | Non
     )
     pending_parent_ids = {u.parent_id for u in undos}
     return {
-        "undos": [directive_for(u) for u in undos if _aware(u.expires_at) > now][:20],
+        # No secret, nothing signed: queued undos wait until the secret is set again.
+        "undos": ([directive_for(u) for u in undos if _aware(u.expires_at) > now][:20]
+                  if settings.d7_directive_secret else []),
         "quarantined": [
             {"action_id": str(m.id), "gmail_message_id": m.gmail_message_id}
             for m in moves
