@@ -438,3 +438,60 @@ def test_no_secret_means_no_directive(setup, monkeypatch):
     monkeypatch.setattr(settings, "d7_directive_secret", "")
     body = ex.inbound(gmail.deliver(*qualifying())).json()
     assert body["gate"]["passed"] and body["directive"] is None
+
+
+# ---- heartbeat ------------------------------------------------------------------------------
+
+
+def test_heartbeat_updates_timestamp_and_state_reports_health(setup, db_session, test_account):
+    authed_client, ex, _ = setup
+    policy = authed_client.get("/api/remediation/mailbox").json()["policy"]
+    # Never seen yet: not an error, just no age and not healthy.
+    assert policy["heartbeat_age_seconds"] is None and policy["healthy"] is False
+    assert policy["last_heartbeat_at"] is None
+
+    before = datetime.now(timezone.utc)
+    r = ex.c.post("/v1/remediation/heartbeat", json={"mailbox": OWNER_MAILBOX})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    db_session.expire_all()
+    row = S.get_policy(db_session, test_account.account.id)
+    assert S._aware(row.last_heartbeat_at) >= before - timedelta(seconds=1)
+
+    policy = authed_client.get("/api/remediation/mailbox").json()["policy"]
+    assert policy["healthy"] is True and 0 <= policy["heartbeat_age_seconds"] < 60
+
+    row.last_heartbeat_at = datetime.now(timezone.utc) - timedelta(hours=2, minutes=1)  # stale
+    db_session.commit()
+    policy = authed_client.get("/api/remediation/mailbox").json()["policy"]
+    assert policy["healthy"] is False and policy["heartbeat_age_seconds"] >= 2 * 3600
+
+    row.last_heartbeat_at = datetime.now(timezone.utc)
+    db_session.commit()
+    assert authed_client.post("/api/remediation/mailbox/disable").status_code == 200
+    assert authed_client.get("/api/remediation/mailbox").json()["policy"]["healthy"] is False  # off != healthy
+
+
+def test_heartbeat_is_owner_only(setup, db_session, test_account):
+    _, ex, _ = setup
+    assert ex.c.post("/v1/remediation/heartbeat", json={"mailbox": "someone-else@example.com"}).status_code == 403
+    assert ex.c.post("/v1/remediation/heartbeat", json={"mailbox": OWNER_MAILBOX, "extra": 1}).status_code == 422
+    other = _create_account_and_user(db_session, email="colleague@example.com", role="admin",
+                                     account_id=test_account.account.id)
+    other_key = _client_for(other).post("/v1/keys", json={"name": "k"}).json()["key"]
+    oc = TestClient(app)
+    oc.headers.update({"Authorization": f"Bearer {other_key}"})
+    assert oc.post("/v1/remediation/heartbeat", json={"mailbox": OWNER_MAILBOX}).status_code == 403
+
+
+def test_heartbeat_health_is_pure_and_tolerates_naive_and_missing_timestamps():
+    from types import SimpleNamespace
+
+    from app.api.routes.mailbox_remediation import heartbeat_health
+
+    now = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+    p = lambda enabled, last: SimpleNamespace(enabled=enabled, last_heartbeat_at=last)  # noqa: E731
+    assert heartbeat_health(p(True, None), now) == (None, False)
+    assert heartbeat_health(p(True, now - timedelta(minutes=5)), now) == (300, True)
+    assert heartbeat_health(p(True, (now - timedelta(minutes=5)).replace(tzinfo=None)), now) == (300, True)  # SQLite
+    assert heartbeat_health(p(True, now - timedelta(hours=2)), now) == (7200, False)
+    assert heartbeat_health(p(False, now - timedelta(minutes=5)), now) == (300, False)

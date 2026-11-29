@@ -207,6 +207,10 @@ until you resume it.
 Each undo is recorded as a false-positive signal against the rules that fired. It's shown in
 Settings, never applied automatically.
 
+**Is it running?** Each completed run reports a heartbeat. Settings → Auto-quarantine shows
+"Last processed N minutes ago", and a red warning if nothing has been processed for over 2 hours
+(check the `cordonTick` trigger and that the backend is up).
+
 **Stopping it.** Disable it in Cordon, use the autonomy kill switch, or delete the trigger.
 
 ### CASA is required before any other account

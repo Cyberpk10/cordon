@@ -16,6 +16,14 @@ function fmt(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleString() : "never";
 }
 
+/** 90 -> "1 minute", 7500 -> "2 hours", 200000 -> "2 days". */
+function elapsed(seconds: number): string {
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (seconds < 3600) return unit(Math.max(1, Math.floor(seconds / 60)), "minute");
+  if (seconds < 86400) return unit(Math.floor(seconds / 3600), "hour");
+  return unit(Math.floor(seconds / 86400), "day");
+}
+
 /** Would this calibration row move at `floor`? Every non-floor check must pass, plus the score. */
 function movesAt(row: CalibrationRow, floor: number): boolean {
   if (!row.checks || row.rule_score == null) return false;
@@ -158,6 +166,18 @@ export default function AutoQuarantinePanel() {
           {error}
         </Alert>
       )}
+      {p?.enabled && p.healthy === false && p.heartbeat_age_seconds == null && (
+        <Alert tone="warning" title="Waiting for the Gmail add-on's first run" className="mt-4">
+          No run has been reported yet. If you haven't already, add the Apps Script trigger for{" "}
+          <code>cordonTick</code> (every 5 minutes).
+        </Alert>
+      )}
+      {p?.enabled && p.healthy === false && p.heartbeat_age_seconds != null && (
+        <Alert tone="danger" title={`Cordon hasn't processed mail in ${elapsed(p.heartbeat_age_seconds)}`} className="mt-4">
+          That's over 2 hours, so auto-quarantine may be paused. Check that the Apps Script trigger for{" "}
+          <code>cordonTick</code> is on and the backend is up.
+        </Alert>
+      )}
       {!state.server.secret_set && (
         <Alert tone="warning" className="mt-4">
           The server has no D7_DIRECTIVE_SECRET, so no message can be moved.
@@ -212,6 +232,11 @@ export default function AutoQuarantinePanel() {
           </Button>
         )}
         {p && <span className="text-xs text-fg-muted">{p.moves_last_hour} moved in the last hour</span>}
+        {p?.enabled && p.healthy && p.heartbeat_age_seconds != null && (
+          <span className="text-xs text-fg-muted">
+            · Last processed {p.heartbeat_age_seconds < 60 ? "just now" : `${elapsed(p.heartbeat_age_seconds)} ago`}
+          </span>
+        )}
       </div>
       {p && !p.enabled && p.enable_blockers.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-xs text-fg-secondary">

@@ -1697,6 +1697,12 @@ class D7ManualRestoreRequest(BaseModel):
     mailbox: str = Field(min_length=3, max_length=320)
 
 
+class D7HeartbeatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox: str = Field(min_length=3, max_length=320)
+
+
 class D7CalibrationStartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

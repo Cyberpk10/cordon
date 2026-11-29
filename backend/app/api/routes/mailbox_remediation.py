@@ -31,6 +31,7 @@ from app.models.schemas import (
     D7CalibrationBatchRequest,
     D7CalibrationStartRequest,
     D7ClaimRequest,
+    D7HeartbeatRequest,
     D7InboundRequest,
     D7InboundResponse,
     D7ManualRestoreRequest,
@@ -46,6 +47,8 @@ app_router = APIRouter(prefix="/api/remediation/mailbox", tags=["d7"])
 
 EXECUTOR_RATE_LIMIT = "120/minute"
 CALIBRATION_RATE_LIMIT = "30/minute"
+# The trigger runs every 5 minutes; no heartbeat for this long means the loop has stopped.
+HEARTBEAT_HEALTHY_SECONDS = 2 * 60 * 60
 
 
 def _owner_policy(db: Session, api_key: ApiKey, mailbox: str):
@@ -153,6 +156,24 @@ def addon_undo(request: Request, payload: D7AddonUndoRequest, db: Session = Depe
     return {"directive": d}
 
 
+@v1_router.post("/heartbeat")
+@limiter.limit(EXECUTOR_RATE_LIMIT, key_func=api_key_rate_limit_key)
+def heartbeat(request: Request, payload: D7HeartbeatRequest, db: Session = Depends(get_db),
+              api_key: ApiKey = Depends(get_api_key)) -> dict:
+    """The add-on finished a tick. Lets the app notice when the loop silently stops."""
+    policy = _owner_policy(db, api_key, payload.mailbox)
+    policy.last_heartbeat_at = S.utcnow()
+    db.commit()
+    return {"ok": True}
+
+
+def heartbeat_health(policy, now) -> tuple[int | None, bool]:
+    """(seconds since the last heartbeat or None if never, healthy). Pure."""
+    last = S._aware(policy.last_heartbeat_at)
+    age = max(0, int((now - last).total_seconds())) if last else None
+    return age, bool(policy.enabled and age is not None and age < HEARTBEAT_HEALTHY_SECONDS)
+
+
 @v1_router.post("/manual-restore")
 @limiter.limit(EXECUTOR_RATE_LIMIT, key_func=api_key_rate_limit_key)
 def manual_restore(request: Request, payload: D7ManualRestoreRequest, db: Session = Depends(get_db),
@@ -255,6 +276,7 @@ def _state(db: Session, account_id) -> dict:
         "kill_switch": S.kill_switch_on(db, account_id),
     }
     if policy is not None:
+        heartbeat_age, healthy = heartbeat_health(policy, now)
         out["policy"] = {
             "enabled": policy.enabled, "mailbox_address": policy.mailbox_address,
             "owner_user_id": str(policy.owner_user_id) if policy.owner_user_id else None,
@@ -267,6 +289,9 @@ def _state(db: Session, account_id) -> dict:
             "mailbox_allowlisted": S.mailbox_allowlisted(policy.mailbox_address),
             "enable_blockers": S.enable_blockers(policy, now),
             "moves_last_hour": S.moves_in_window(db, account_id, now),
+            "last_heartbeat_at": policy.last_heartbeat_at.isoformat() if policy.last_heartbeat_at else None,
+            "heartbeat_age_seconds": heartbeat_age,
+            "healthy": healthy,
         }
     return out
 

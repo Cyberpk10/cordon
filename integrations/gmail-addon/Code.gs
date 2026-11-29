@@ -539,6 +539,15 @@ function cordonTick() {
       if (res.body.directive) safeExecute_(apiKey, res.body.directive, labelId);
     });
     props.setProperty(D7_CHECKPOINT_PROPERTY, String(newest));
+
+    // 3. Tell Cordon this tick finished, so the app can warn if the loop silently stops.
+    // Best effort: a failed heartbeat never throws or blocks the tick.
+    try {
+      var hb = d7Call_(apiKey, 'post', '/v1/remediation/heartbeat', { mailbox: mailbox });
+      if (!hb.ok) console.warn('Cordon heartbeat not recorded (HTTP ' + hb.status + ').');
+    } catch (err) {
+      console.warn('Cordon heartbeat failed: ' + ((err && err.message) || err));
+    }
   } finally {
     lock.releaseLock();
   }

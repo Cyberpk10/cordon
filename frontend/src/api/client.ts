@@ -881,6 +881,11 @@ export interface MailboxPolicy {
   mailbox_allowlisted: boolean;
   enable_blockers: string[];
   moves_last_hour: number;
+  /** Null until the add-on's first completed tick. */
+  last_heartbeat_at?: string | null;
+  heartbeat_age_seconds?: number | null;
+  /** Enabled and the add-on finished a tick within the last 2 hours. */
+  healthy?: boolean;
 }
 
 export interface CalibrationSummary {

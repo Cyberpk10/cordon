@@ -1237,6 +1237,8 @@ class MailboxRemediationPolicy(Base):
     calibrated_floor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     halted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     halt_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Set by the add-on at the end of every successful cordonTick; null until the first one.
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

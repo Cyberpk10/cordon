@@ -256,6 +256,9 @@ Gmail only. No shadow mode: off until a one-shot calibration and an explicit ena
 - Undo (add-on button, app button queued to the next tick, or a manual drag back) restores INBOX,
   marks the move `undone` (never re-moved), and writes one `RuleFeedback` false-positive row per
   fired indicator. Recorded and shown, never applied to weights.
+- Heartbeat: each completed `cordonTick` posts `/v1/remediation/heartbeat` (best effort), setting
+  `last_heartbeat_at`. The state returns `heartbeat_age_seconds` and `healthy` (enabled and under
+  2 hours); the panel warns when an enabled loop has gone quiet.
 - `calibration.py`: the add-on sends ~30 days of recent mail; each malicious one is built as a
   Case and investigated inside a savepoint that is always rolled back. Only `CalibrationRun`
   metadata rows persist. Enabling needs a run within 7 days at a floor ≤ the current one.
