@@ -1239,6 +1239,11 @@ class MailboxRemediationPolicy(Base):
     halt_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     # Set by the add-on at the end of every successful cordonTick; null until the first one.
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Campaign clawback / retro-hunt: a separate hourly cap for sweep-originated moves.
+    max_campaign_moves_per_hour: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=10, server_default="10"
+    )
+    last_retrohunt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
@@ -1254,7 +1259,10 @@ class MailboxAction(Base):
     completed becomes "undone"."""
 
     __tablename__ = "mailbox_actions"
-    __table_args__ = (Index("ix_mailbox_actions_account_issued", "account_id", "issued_at"),)
+    __table_args__ = (
+        Index("ix_mailbox_actions_account_issued", "account_id", "issued_at"),
+        Index("ix_mailbox_actions_sweep", "sweep_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     account_id: Mapped[uuid.UUID] = mapped_column(
@@ -1282,6 +1290,69 @@ class MailboxAction(Base):
     actor: Mapped[str] = mapped_column(String, nullable=False)
     undo_source: Mapped[str | None] = mapped_column(String, nullable=True)  # addon | app | manual
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Set on a move found by a campaign sweep or retro-hunt (D7Sweep.id); null for normal moves.
+    sweep_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+
+
+class CampaignIndicator(Base):
+    """One indicator value seen on this account's malicious cases (sender, sender domain,
+    subject fingerprint, URL, URL domain, attachment SHA-256). Used to plan campaign sweeps
+    and retro-hunts. Values are normalized and lowercased; no body text is ever stored."""
+
+    __tablename__ = "campaign_indicators"
+    __table_args__ = (
+        UniqueConstraint("account_id", "kind", "value", name="uq_campaign_indicators_account_kind_value"),
+        Index("ix_campaign_indicators_account_first_seen", "account_id", "first_seen_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    value: Mapped[str] = mapped_column(String, nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    first_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    case_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+
+
+class D7Sweep(Base):
+    """A search plan handed to the add-on: Gmail search predicates (criteria only, never a
+    move) plus a move budget. Every message the add-on finds still goes through /inbound and
+    gets its own gate, its own signed single-message directive and its own claim.
+    kind: "campaign" (siblings of one executed move) | "retrohunt" (recent history for
+    newly known-bad indicators). status: open | complete | expired."""
+
+    __tablename__ = "d7_sweeps"
+    __table_args__ = (Index("ix_d7_sweeps_account_created", "account_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    seed_case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    seed_action_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    predicates: Mapped[list] = mapped_column(_JSONVariant, nullable=False, default=list)
+    budget: Mapped[int] = mapped_column(Integer, nullable=False)
+    lookback_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    moved_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    withheld_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class CalibrationRun(Base):

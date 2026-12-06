@@ -7,6 +7,8 @@ already exist on the message.
 
 from __future__ import annotations
 
+import hashlib
+
 import re
 from email import policy
 from email.message import Message as EmailMessage
@@ -182,6 +184,7 @@ def _walk_body_and_attachments(msg: EmailMessage) -> tuple[str, str, list[Attach
                     content_type=content_type,
                     size_bytes=len(payload),
                     inspection=inspect_attachment(filename or "", content_type, payload),
+                    sha256=hashlib.sha256(payload).hexdigest() if payload else None,
                 )
             )
             continue

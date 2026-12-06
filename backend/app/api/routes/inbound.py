@@ -32,6 +32,7 @@ from app.db.session import get_db
 from app.early_warning.hooks import evaluate_actors
 from app.inbound.mailgun import extract_raw_email, verify_signature
 from app.investigation.build import maybe_auto_investigate
+from app.remediation_d7.campaign import record_indicators as record_campaign_indicators
 from app.inbound.unwrap import unwrap_forwarded_email
 from app.models.schemas import InboundEmailResponse
 from app.sender_baseline.loader import baseline_lookup_for, record_observation
@@ -192,6 +193,7 @@ async def receive_inbound_email(
     record_case_signal(db, account.id, case)
     evaluate_actors(db, account.id, case.to_addresses, to_naive_utc(datetime.now(timezone.utc)))
     db.flush()
+    record_campaign_indicators(db, case)  # D7 clawback/retro-hunt; malicious only, never raises
     maybe_auto_investigate(db, account.id, case=case)
 
     log_event(

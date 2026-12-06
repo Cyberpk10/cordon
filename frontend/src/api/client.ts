@@ -865,6 +865,24 @@ export interface MailboxAction {
   actor: string;
   from_addr: string | null;
   subject: string | null;
+  /** Set on a move found by a campaign sweep or retro-hunt. */
+  sweep_id?: string | null;
+}
+
+/** A campaign sweep or retro-hunt that moved something; members are MailboxAction ids. */
+export interface MailboxSweep {
+  id: string;
+  kind: "campaign" | "retrohunt";
+  status: "open" | "complete" | "expired";
+  created_at: string | null;
+  seed_action_id: string | null;
+  seed_subject: string | null;
+  seed_from: string | null;
+  member_action_ids: string[];
+  executed: number;
+  undone: number;
+  withheld: number;
+  lookback_days: number | null;
 }
 
 export interface MailboxPolicy {
@@ -881,6 +899,9 @@ export interface MailboxPolicy {
   mailbox_allowlisted: boolean;
   enable_blockers: string[];
   moves_last_hour: number;
+  max_campaign_moves_per_hour?: number;
+  campaign_moves_last_hour?: number;
+  last_retrohunt_at?: string | null;
   /** Null until the add-on's first completed tick. */
   last_heartbeat_at?: string | null;
   heartbeat_age_seconds?: number | null;
@@ -921,12 +942,14 @@ export interface MailboxRemediationState {
   actions: MailboxAction[];
   feedback: { indicator_id: string; false_positives: number }[];
   kill_switch: boolean;
+  sweeps?: MailboxSweep[];
 }
 
 export interface MailboxPolicyUpdate {
   mailbox_address?: string;
   score_floor?: number;
   max_moves_per_hour?: number;
+  max_campaign_moves_per_hour?: number;
   notify_email?: boolean;
 }
 
@@ -962,4 +985,9 @@ export async function getCaseMailboxActions(caseId: string): Promise<{ actions: 
 
 export async function undoMailboxAction(actionId: string): Promise<{ queued: boolean; detail: string }> {
   return jsonOrThrow(await apiFetch(`${MAILBOX_BASE}/actions/${actionId}/undo`, { method: "POST" }));
+}
+
+/** Undo all in this campaign: one single-message undo per moved message, run by the add-on. */
+export async function undoMailboxSweep(sweepId: string): Promise<{ queued: number; detail: string }> {
+  return jsonOrThrow(await apiFetch(`${MAILBOX_BASE}/sweeps/${sweepId}/undo`, { method: "POST" }));
 }

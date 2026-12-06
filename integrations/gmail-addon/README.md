@@ -189,7 +189,8 @@ until you resume it.
    project to yourself.
 3. Run **`setupAutoQuarantine`** from the editor (function dropdown → Run). Google asks you to
    re-authorize for `gmail.modify`; accept it for your own account. This creates the label and
-   starts from "now", so older mail is never auto-moved.
+   starts from "now", so older mail is never auto-moved, except by a campaign sweep or a
+   retro-hunt (below), which still checks each message on its own.
 4. In Cordon, open **Settings → Auto-quarantine**, enter your Gmail address, and save.
 5. Run **`runCalibration`** from the editor. It reads up to 300 messages from the last 30 days
    (read-only, nothing is moved) and Cordon reports exactly which ones would have been moved at
@@ -206,6 +207,29 @@ until you resume it.
 
 Each undo is recorded as a false-positive signal against the rules that fired. It's shown in
 Settings, never applied automatically.
+
+**Campaign clawback.** When a message is quarantined, the add-on asks Cordon for a sweep of
+that campaign. Cordon replies with **search criteria only** (the sender address, the sender's
+domain unless it's a free-mail provider or yours, distinctive subject words, link domains,
+attachment names) and a move budget. Never a list of messages to move. The add-on searches
+your inbox with them (`in:inbox (...)`, at most 25 results per search), and sends every message
+it finds through Cordon exactly like new mail. Each one is scored and gated on its own and,
+only if it qualifies by itself, moved by its own signed single-message directive. You get one
+summary for the whole campaign ("Cordon quarantined N related messages"), not one per message.
+
+**Retro-hunt.** Run **`cordonRetroHunt`** from the editor (or add a daily **Time-driven → Day
+timer** trigger for it) to search the last 30 days for indicators that became known-bad since
+the last hunt: senders, domains and links from messages Cordon quarantined (and you didn't
+undo), and senders or domains on Cordon's blocklist. It resumes where it stopped if it runs out
+of time, just like calibration.
+
+**Campaign limits.** Campaign and retro-hunt moves have their own hourly cap ("Campaign moves /
+hour", default 10). Going over it pauses auto-quarantine and alerts you, like the normal cap.
+Each sweep also has its own budget of at most 10 moves; reaching it just ends that sweep.
+
+**Undo a whole campaign.** In Settings → Auto-quarantine, a campaign's moves are grouped; **Undo
+all in this campaign** queues one restore per message, which the add-on carries out on its next
+runs. Each counts as a false positive against the rules that fired.
 
 **Is it running?** Each completed run reports a heartbeat. Settings → Auto-quarantine shows
 "Last processed N minutes ago", and a red warning if nothing has been processed for over 2 hours

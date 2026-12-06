@@ -21,6 +21,7 @@ from app.db.models import Case, User
 from app.db.session import get_db
 from app.early_warning.hooks import evaluate_actors
 from app.investigation.build import maybe_auto_investigate
+from app.remediation_d7.campaign import record_indicators as record_campaign_indicators
 from app.models.schemas import AnalyzeResponse, AnalyzeTextRequest, EmailSummary
 from app.sender_baseline.loader import baseline_lookup_for, record_observation
 from app.sender_history.loader import load_sender_history
@@ -111,6 +112,7 @@ def persist_case_and_build_response(
         db, current_user.account_id, case.to_addresses, to_naive_utc(datetime.now(timezone.utc))
     )
     db.flush()
+    record_campaign_indicators(db, case)  # D7 clawback/retro-hunt; malicious only, never raises
     maybe_auto_investigate(db, current_user.account_id, case=case)
     db.commit()
     db.refresh(case)

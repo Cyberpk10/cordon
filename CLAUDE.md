@@ -259,6 +259,17 @@ Gmail only. No shadow mode: off until a one-shot calibration and an explicit ena
 - Heartbeat: each completed `cordonTick` posts `/v1/remediation/heartbeat` (best effort), setting
   `last_heartbeat_at`. The state returns `heartbeat_age_seconds` and `healthy` (enabled and under
   2 hours); the panel warns when an enabled loop has gone quiet.
+- Campaign clawback + retro-hunt (`campaign.py`, pure `app/indicators/campaign_indicators.py`):
+  malicious cases record `CampaignIndicator` rows (sender, sender domain, subject fingerprint,
+  URLs, URL domains, attachment SHA-256 hashed at parse time). After a move executes, the add-on
+  asks `/v1/remediation/sweep` for that case; `/retrohunt` covers indicators newly known-bad
+  (quarantined, not undone, or D5-blocklisted) over a lookback (default 30 days). Both return a
+  `D7Sweep`: Gmail search predicates (criteria only, each matching `PREDICATE_RE`, mirrored in
+  Code.gs; free-mail/own domains and shared hosts never searched) plus a budget. Every candidate
+  goes back through `/inbound` with `sweep_id` and gets its own gate and directive; sweep moves
+  count against `max_campaign_moves_per_hour` (over → halt `campaign_rate_cap`) and the sweep's
+  budget (over → just stops), not the normal cap. One summary notification per sweep at
+  `/sweeps/{id}/complete`; undo-all queues one undo directive per message.
 - `calibration.py`: the add-on sends ~30 days of recent mail; each malicious one is built as a
   Case and investigated inside a savepoint that is always rolled back. Only `CalibrationRun`
   metadata rows persist. Enabling needs a run within 7 days at a floor ≤ the current one.

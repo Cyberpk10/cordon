@@ -5,10 +5,12 @@ import {
   getMailboxRemediation,
   setMailboxRemediation,
   undoMailboxAction,
+  undoMailboxSweep,
   updateMailboxRemediation,
   type CalibrationRow,
   type MailboxAction,
   type MailboxRemediationState,
+  type MailboxSweep,
 } from "../../api/client";
 import { Alert, Badge, Button, Card, Input, LoadingState, useConfirm, useToast } from "../ui";
 
@@ -53,6 +55,7 @@ export default function AutoQuarantinePanel() {
   const [mailbox, setMailbox] = useState("");
   const [floor, setFloor] = useState(95);
   const [cap, setCap] = useState(5);
+  const [campaignCap, setCampaignCap] = useState(10);
   const [notify, setNotify] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
@@ -63,6 +66,7 @@ export default function AutoQuarantinePanel() {
       setMailbox(s.policy.mailbox_address ?? "");
       setFloor(s.policy.score_floor);
       setCap(s.policy.max_moves_per_hour);
+      setCampaignCap(s.policy.max_campaign_moves_per_hour ?? 10);
       setNotify(s.policy.notify_email);
     }
   }, []);
@@ -103,6 +107,7 @@ export default function AutoQuarantinePanel() {
           mailbox_address: mailbox.trim() || undefined,
           score_floor: floor,
           max_moves_per_hour: cap,
+          max_campaign_moves_per_hour: campaignCap,
           notify_email: notify,
         }),
       "Saved",
@@ -126,6 +131,22 @@ export default function AutoQuarantinePanel() {
       await load();
     });
 
+  const undoAll = async (s: MailboxSweep, count: number) => {
+    const ok = await confirm({
+      title: "Undo all in this campaign?",
+      description:
+        `Cordon queues ${count} separate restores, one per message, and the Gmail add-on puts each back in ` +
+        "your inbox on its next runs. Each is recorded as a false positive against the rules that fired.",
+      confirmLabel: "Undo all",
+    });
+    if (!ok) return;
+    await run(async () => {
+      const r = await undoMailboxSweep(s.id);
+      toast({ title: "Restoring campaign", description: r.detail });
+      await load();
+    });
+  };
+
   const calibrated = useMemo(() => {
     const moving = rows.filter((r) => movesAt(r, floor));
     const near = rows.filter((r) => r.verdict === "malicious" && !movesAt(r, floor) && failedChecks(r).length === 1);
@@ -145,6 +166,37 @@ export default function AutoQuarantinePanel() {
     state.actions.filter((a) => a.kind === "undo" && (a.status === "issued" || a.status === "claimed")).map((a) => a.parent_id),
   );
   const moves = state.actions.filter((a) => a.kind === "move" && ["executed", "undone", "aborted", "failed"].includes(a.status));
+  const byId = new Map(moves.map((a) => [a.id, a]));
+  const groups = (state.sweeps ?? [])
+    .map((s) => {
+      const members = [s.seed_action_id, ...s.member_action_ids]
+        .map((id) => (id ? byId.get(id) : undefined))
+        .filter((a): a is MailboxAction => !!a);
+      return { sweep: s, members };
+    })
+    .filter((g) => g.members.length > 0);
+  const grouped = new Set(groups.flatMap((g) => g.members.map((a) => a.id)));
+  const loose = moves.filter((a) => !grouped.has(a.id));
+
+  const moveRow = (a: MailboxAction) => (
+    <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+      <Badge size="sm" tone={a.status === "executed" ? "danger" : a.status === "undone" ? "success" : "neutral"}>
+        {a.status === "executed" ? "In quarantine" : a.status === "undone" ? `Restored (${a.undo_source})` : a.status}
+      </Badge>
+      <span className="min-w-0 flex-1 truncate text-fg">{a.subject || "(no subject)"}</span>
+      <span className="text-xs text-fg-muted">
+        {a.from_addr} · {fmt(a.executed_at ?? a.issued_at)}
+      </span>
+      {a.status === "executed" &&
+        (pendingUndo.has(a.id) ? (
+          <span className="text-xs text-fg-muted">Restoring…</span>
+        ) : (
+          <Button size="sm" variant="ghost" loading={busy} onClick={() => undo(a)}>
+            Undo
+          </Button>
+        ))}
+    </li>
+  );
 
   return (
     <Card as="div">
@@ -213,6 +265,19 @@ export default function AutoQuarantinePanel() {
             <Input type="number" min={1} max={50} value={cap} onChange={(e) => setCap(Number(e.target.value))} />
           </label>
         </div>
+        <label className="flex flex-col gap-1 text-sm text-fg-secondary sm:col-start-2">
+          Campaign moves / hour
+          <Input
+            type="number"
+            min={1}
+            max={50}
+            value={campaignCap}
+            onChange={(e) => setCampaignCap(Number(e.target.value))}
+          />
+          <span className="text-xs text-fg-muted">
+            Related messages found after a quarantine, each checked on its own. Over the limit pauses auto-quarantine.
+          </span>
+        </label>
       </div>
       <label className="mt-3 flex items-center gap-2 text-sm text-fg-secondary">
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
@@ -281,27 +346,36 @@ export default function AutoQuarantinePanel() {
       {moves.length > 0 && (
         <section className="mt-5">
           <h3 className="text-sm font-semibold text-fg">Recent moves</h3>
-          <ul className="mt-2 flex flex-col divide-y divide-line text-sm">
-            {moves.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                <Badge size="sm" tone={a.status === "executed" ? "danger" : a.status === "undone" ? "success" : "neutral"}>
-                  {a.status === "executed" ? "In quarantine" : a.status === "undone" ? `Restored (${a.undo_source})` : a.status}
-                </Badge>
-                <span className="min-w-0 flex-1 truncate text-fg">{a.subject || "(no subject)"}</span>
-                <span className="text-xs text-fg-muted">
-                  {a.from_addr} · {fmt(a.executed_at ?? a.issued_at)}
-                </span>
-                {a.status === "executed" &&
-                  (pendingUndo.has(a.id) ? (
-                    <span className="text-xs text-fg-muted">Restoring…</span>
-                  ) : (
-                    <Button size="sm" variant="ghost" loading={busy} onClick={() => undo(a)}>
-                      Undo
+          {groups.map(({ sweep, members }) => {
+            const live = members.filter((a) => a.status === "executed" && !pendingUndo.has(a.id));
+            return (
+              <div key={sweep.id} className="mt-2 rounded-md border border-line p-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Badge size="sm" tone="warning">
+                    {sweep.kind === "campaign" ? "Campaign" : "Retro-hunt"}
+                  </Badge>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+                    {sweep.kind === "campaign"
+                      ? `Related to “${sweep.seed_subject || "(no subject)"}”`
+                      : `Known-bad indicators, last ${sweep.lookback_days ?? 30} days`}
+                    {` · ${members.length} message${members.length === 1 ? "" : "s"}`}
+                  </span>
+                  {live.length > 0 && (
+                    <Button size="sm" variant="secondary" tone="danger" loading={busy} onClick={() => undoAll(sweep, live.length)}>
+                      Undo all in this campaign
                     </Button>
-                  ))}
-              </li>
-            ))}
-          </ul>
+                  )}
+                </div>
+                {sweep.withheld > 0 && (
+                  <p className="mt-1 text-xs text-fg-muted">
+                    {sweep.withheld} more qualified but were held back by the campaign limits.
+                  </p>
+                )}
+                <ul className="mt-1 flex flex-col divide-y divide-line text-sm">{members.map(moveRow)}</ul>
+              </div>
+            );
+          })}
+          {loose.length > 0 && <ul className="mt-2 flex flex-col divide-y divide-line text-sm">{loose.map(moveRow)}</ul>}
         </section>
       )}
 

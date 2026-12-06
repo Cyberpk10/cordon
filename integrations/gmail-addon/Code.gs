@@ -476,6 +476,18 @@ var GMAIL_ID_RE = /^[0-9a-f]{10,32}$/;
 var D7_SECRET_PROPERTY = 'D7_DIRECTIVE_SECRET';
 // The signed message: these fields joined by "\n", in this order (backend: directives.SIGNED_FIELDS).
 var D7_SIGNED_FIELDS = ['id', 'gmail_message_id', 'kind', 'label', 'fingerprint', 'expires_at', 'mailbox'];
+// Campaign clawback / retro-hunt. Cordon returns search criteria only; each message found is
+// sent through /inbound like any other and acted on (if at all) by its own signed directive.
+var D7_RETROHUNT_PROPERTY = 'CORDON_D7_RETROHUNT';
+var D7_SWEEP_MAX_PER_PREDICATE = 25;
+var D7_TICK_BUDGET_MS = 4 * 60 * 1000;
+// The only predicate forms Cordon emits (backend: campaign_indicators.PREDICATE_RE). Anything
+// else is ignored, so nothing can widen a search beyond what Cordon meant.
+var D7_PREDICATE_RE = new RegExp('^(?:from:"[a-z0-9._%+-]{1,64}@(?:[a-z0-9-]{1,63}\\.)+[a-z]{2,24}"' +
+  '|from:(?:[a-z0-9-]{1,63}\\.)+[a-z]{2,24}' +
+  '|subject:\\((?:[a-z]{3,20} ){2,5}[a-z]{3,20}\\)' +
+  '|"(?:[a-z0-9-]{1,63}\\.)+[a-z]{2,24}"' +
+  '|filename:"[A-Za-z0-9._-]{3,100}")$');
 
 /** Run once from the editor: creates the label, records your address, starts the checkpoint
  * at "now" so older mail is never auto-moved (calibration covers that, read-only). */
@@ -501,6 +513,7 @@ function cordonTick() {
   if (!apiKey) return;
   var lock = LockService.getUserLock();
   if (!lock.tryLock(1000)) return;  // a previous tick is still running
+  var tickStarted = Date.now();
   try {
     var mailbox = mailbox_(false);
     var labelId = ensureLabel_();
@@ -520,6 +533,7 @@ function cordonTick() {
     var ids = (listed.messages || []).map(function (m) { return m.id; }).reverse().slice(0, D7_MAX_PER_TICK);
     var cache = CacheService.getUserCache();
     var newest = since;
+    var quarantined = [];  // [{caseId, id}] moved this tick: their campaigns get swept below
     ids.forEach(function (id) {
       var seenKey = 'cordon:d7:seen:' + id;
       var msg = readMessage_(id);
@@ -536,11 +550,24 @@ function cordonTick() {
       });
       if (!res.ok) return;  // retried next tick (not marked seen)
       cache.put(seenKey, '1', 21600);
-      if (res.body.directive) safeExecute_(apiKey, res.body.directive, labelId);
+      if (res.body.directive && safeExecute_(apiKey, res.body.directive, labelId) === 'executed' &&
+          res.body.case_id) {
+        quarantined.push({ caseId: res.body.case_id, id: id });
+      }
     });
     props.setProperty(D7_CHECKPOINT_PROPERTY, String(newest));
 
-    // 3. Tell Cordon this tick finished, so the app can warn if the loop silently stops.
+    // 3. Campaign clawback: look for the siblings of each message just quarantined.
+    quarantined.forEach(function (q) {
+      if (Date.now() - tickStarted > D7_TICK_BUDGET_MS) return;
+      try {
+        runSweep_(apiKey, mailbox, q.caseId, q.id, labelId, cache, tickStarted + D7_TICK_BUDGET_MS);
+      } catch (err) {
+        console.warn('Cordon campaign sweep failed: ' + ((err && err.message) || err));
+      }
+    });
+
+    // 4. Tell Cordon this tick finished, so the app can warn if the loop silently stops.
     // Best effort: a failed heartbeat never throws or blocks the tick.
     try {
       var hb = d7Call_(apiKey, 'post', '/v1/remediation/heartbeat', { mailbox: mailbox });
@@ -550,6 +577,150 @@ function cordonTick() {
     }
   } finally {
     lock.releaseLock();
+  }
+}
+
+// ---- campaign clawback + retro-hunt ---------------------------------------------------------
+
+/** Search for one predicate. The predicate is re-checked against the only forms Cordon emits
+ * and always wrapped as in:inbox (...); `extra` adds e.g. newer_than:30d. Read-only. */
+function sweepSearch_(predicate, extra, max, pageToken) {
+  if (typeof predicate !== 'string' || !D7_PREDICATE_RE.test(predicate)) return { ids: [], next: null };
+  var q = 'in:inbox (' + predicate + ')' + (extra ? ' ' + extra : '');
+  var page = Gmail.Users.Messages.list('me', { q: q, maxResults: Math.min(max, D7_SWEEP_MAX_PER_PREDICATE),
+    pageToken: pageToken || undefined });
+  return { ids: (page.messages || []).map(function (m) { return m.id; }), next: page.nextPageToken || null };
+}
+
+/** Send one candidate through /inbound exactly like a new message, tagged with the sweep.
+ * Returns 'executed' | 'not_moved' | 'skipped' | 'closed' (the sweep is no longer open). */
+function sweepCandidate_(apiKey, mailbox, sweepId, id, labelId, cache) {
+  var msg = readMessage_(id);
+  if (!msg || msg.labelIds.indexOf(labelId) >= 0 || msg.isCordonNotice) return 'skipped';
+  var res = d7Call_(apiKey, 'post', '/v1/remediation/inbound', {
+    raw_email: msg.raw, gmail_message_id: id, mailbox: mailbox,
+    fingerprint: msg.fingerprint, from_addr: msg.fromAddr, sweep_id: sweepId
+  });
+  if (res.status === 409) return 'closed';
+  if (!res.ok) return 'skipped';
+  cache.put('cordon:d7:seen:' + id, '1', 21600);
+  if (!res.body.directive) return 'not_moved';
+  return safeExecute_(apiKey, res.body.directive, labelId) === 'executed' ? 'executed' : 'not_moved';
+}
+
+function completeSweep_(apiKey, mailbox, sweepId, kind) {
+  var done = d7Call_(apiKey, 'post', '/v1/remediation/sweeps/' + sweepId + '/complete', { mailbox: mailbox });
+  if (done.ok && done.body.insert_notice) insertSweepNotice_(done.body.moved, kind);
+  return done.ok ? done.body : null;
+}
+
+/** Siblings of one just-quarantined message. Cordon returns search criteria and a move budget;
+ * every message found is analyzed and gated on its own. */
+function runSweep_(apiKey, mailbox, caseId, seedId, labelId, cache, deadline) {
+  var plan = d7Call_(apiKey, 'post', '/v1/remediation/sweep', { mailbox: mailbox, case_id: caseId });
+  if (!plan.ok || !plan.body.sweep_id) return;
+  var p = plan.body, moved = 0, looked = 0, seen = {};
+  seen[seedId] = true;
+  outer:
+  for (var i = 0; i < p.predicates.length; i++) {
+    var found = sweepSearch_(p.predicates[i].query, null, p.max_results_per_predicate, null);
+    for (var j = 0; j < found.ids.length; j++) {
+      var id = found.ids[j];
+      if (seen[id]) continue;
+      seen[id] = true;
+      if (moved >= p.budget || looked >= p.max_candidates || Date.now() > deadline) break outer;
+      looked++;
+      var outcome = sweepCandidate_(apiKey, mailbox, p.sweep_id, id, labelId, cache);
+      if (outcome === 'closed') break outer;
+      if (outcome === 'executed') moved++;
+    }
+  }
+  completeSweep_(apiKey, mailbox, p.sweep_id, 'campaign');
+}
+
+/** Retro-hunt: search recent history (default 30 days) for indicators that became known-bad
+ * since the last hunt, and send what it finds through /inbound. Run it from the editor, or add
+ * a daily time-driven trigger for it. Resumable: a long hunt continues on the next run. */
+function cordonRetroHunt() {
+  var apiKey = getApiKey_();
+  if (!apiKey) throw new Error('Save your Cordon API key in the add-on first.');
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(30000)) { Logger.log('Another Cordon run is in progress; try again shortly.'); return; }
+  try {
+    var mailbox = mailbox_(false);
+    var labelId = ensureLabel_();
+    var cache = CacheService.getUserCache();
+    var props = PropertiesService.getUserProperties();
+    var state = JSON.parse(props.getProperty(D7_RETROHUNT_PROPERTY) || 'null');
+    if (!state) {
+      var plan = d7Call_(apiKey, 'post', '/v1/remediation/retrohunt', { mailbox: mailbox });
+      if (!plan.ok) throw new Error('Cordon refused the retro-hunt (HTTP ' + plan.status + ').');
+      if (!plan.body.sweep_id) { Logger.log('Nothing to hunt: %s', plan.body.reason); return; }
+      state = { sweepId: plan.body.sweep_id, predicates: plan.body.predicates, budget: plan.body.budget,
+        perPredicate: plan.body.max_results_per_predicate, maxCandidates: plan.body.max_candidates,
+        lookbackDays: plan.body.lookback_days, index: 0, pageToken: null, takenHere: 0,
+        moved: 0, looked: 0 };
+    }
+    var started = Date.now(), finished = false, closed = false;
+    while (Date.now() - started < D7_RUN_BUDGET_MS) {
+      if (state.index >= state.predicates.length || state.moved >= state.budget ||
+          state.looked >= state.maxCandidates) { finished = true; break; }
+      var found = sweepSearch_(state.predicates[state.index].query, 'newer_than:' + state.lookbackDays + 'd',
+        state.perPredicate - state.takenHere, state.pageToken);
+      for (var j = 0; j < found.ids.length && !closed; j++) {
+        if (state.moved >= state.budget || state.looked >= state.maxCandidates) break;
+        if (Date.now() - started >= D7_RUN_BUDGET_MS) break;
+        state.looked++;
+        var outcome = sweepCandidate_(apiKey, mailbox, state.sweepId, found.ids[j], labelId, cache);
+        if (outcome === 'closed') closed = true;
+        if (outcome === 'executed') state.moved++;
+      }
+      if (closed) break;
+      state.takenHere += found.ids.length;
+      if (found.next && state.takenHere < state.perPredicate) {
+        state.pageToken = found.next;
+      } else {
+        state.index++; state.pageToken = null; state.takenHere = 0;
+      }
+      props.setProperty(D7_RETROHUNT_PROPERTY, JSON.stringify(state));
+    }
+    if (closed) {
+      props.deleteProperty(D7_RETROHUNT_PROPERTY);
+      Logger.log('The retro-hunt expired or was closed by Cordon after %s moves. Run it again for a new one.', state.moved);
+      return;
+    }
+    if (!finished) {
+      props.setProperty(D7_RETROHUNT_PROPERTY, JSON.stringify(state));
+      Logger.log('Retro-hunt checked %s messages so far (%s moved). Run cordonRetroHunt() again to continue.',
+        state.looked, state.moved);
+      return;
+    }
+    props.deleteProperty(D7_RETROHUNT_PROPERTY);
+    var done = completeSweep_(apiKey, mailbox, state.sweepId, 'retrohunt');
+    Logger.log('Retro-hunt done: %s messages checked, %s quarantined.', state.looked, done ? done.moved : state.moved);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** One notice email per sweep (not one per message), inserted into your own inbox. */
+function insertSweepNotice_(moved, kind) {
+  try {
+    var mailbox = mailbox_(false);
+    var n = Number(moved) || 0;
+    var what = kind === 'retrohunt' ? 'older messages matching newly known-bad indicators'
+      : 'related messages from this campaign';
+    var body = 'Cordon quarantined ' + n + ' ' + what + ' into the "' + D7_LABEL + '" label. ' +
+      'Each one was checked on its own before it was moved.\r\n\r\n' +
+      'Nothing was deleted. To put them all back, use "Undo all in this campaign" in Cordon: ' +
+      'Settings → Auto-quarantine.\r\n';
+    var rfc822 = 'From: Cordon <' + mailbox + '>\r\nTo: ' + mailbox + '\r\n' +
+      'Subject: Cordon quarantined ' + n + ' related message' + (n === 1 ? '' : 's') + '\r\n' +
+      'X-Cordon-Notice: 1\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n' + body;
+    Gmail.Users.Messages.insert({ raw: Utilities.base64EncodeWebSafe(rfc822, Utilities.Charset.UTF_8),
+      labelIds: ['INBOX', 'UNREAD'] }, 'me');
+  } catch (err) {
+    console.warn('Cordon sweep notice not inserted: ' + ((err && err.message) || err));
   }
 }
 

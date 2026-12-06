@@ -25,6 +25,7 @@ from app.db.models import (
     AutonomyPolicy,
     CalibrationRun,
     Case,
+    D7Sweep,
     Investigation,
     MailboxAction,
     MailboxRemediationPolicy,
@@ -122,15 +123,26 @@ def enable_blockers(policy: MailboxRemediationPolicy, now: datetime) -> list[str
     return out
 
 
-def moves_in_window(db: Session, account_id: uuid.UUID, now: datetime) -> int:
+def moves_in_window(db: Session, account_id: uuid.UUID, now: datetime, *, campaign: bool = False) -> int:
+    """Moves issued in the last hour. Normal and sweep-originated moves have separate caps, so
+    each is counted on its own (`campaign=True` counts only moves with a sweep_id)."""
     since = now - timedelta(hours=1)
-    rows = (
+    q = (
         db.query(MailboxAction)
         .filter(MailboxAction.account_id == account_id, MailboxAction.kind == "move",
                 MailboxAction.status.in_(ACTIVE_MOVE_STATUSES))
-        .all()
     )
-    return sum(1 for r in rows if _aware(r.issued_at) >= since)
+    q = q.filter(MailboxAction.sweep_id.is_not(None) if campaign else MailboxAction.sweep_id.is_(None))
+    return sum(1 for r in q.all() if _aware(r.issued_at) >= since)
+
+
+def sweep_moves_issued(db: Session, sweep_id: uuid.UUID) -> int:
+    return (
+        db.query(MailboxAction)
+        .filter(MailboxAction.sweep_id == sweep_id, MailboxAction.kind == "move",
+                MailboxAction.status.in_(ACTIVE_MOVE_STATUSES))
+        .count()
+    )
 
 
 def halt(db: Session, policy: MailboxRemediationPolicy, reason: str, now: datetime, detail: str) -> None:
@@ -197,13 +209,19 @@ def _new_row(*, account_id, case_id, kind, mailbox, gmail_message_id, fingerprin
 def decide_and_maybe_issue(
     db: Session, *, case: Case, policy: MailboxRemediationPolicy, mailbox: str,
     gmail_message_id: str, fingerprint: str, now: datetime | None = None,
+    sweep: D7Sweep | None = None,
 ) -> tuple[GateResult, dict | None, list[str]]:
     """Gate the case; issue a move directive only when the gate passes AND every issue-time
-    condition holds. Returns (gate, directive or None, reasons a passing gate was withheld)."""
+    condition holds. Returns (gate, directive or None, reasons a passing gate was withheld).
+
+    `sweep` is set when the add-on found this message through a campaign sweep or retro-hunt.
+    The gate is exactly the same; the move then counts against the campaign cap and that
+    sweep's budget instead of the normal hourly cap, and its row carries the sweep_id."""
     now = now or utcnow()
     gate = gate_for_case(db, case, policy.score_floor)
+    sweep_detail = {"sweep_id": str(sweep.id)} if sweep is not None else {}
     log_event(db, event_type="d7_gate_evaluated", account_id=case.account_id, detail={
-        "case_id": str(case.id), "gmail_message_id": gmail_message_id, **gate.as_dict(),
+        "case_id": str(case.id), "gmail_message_id": gmail_message_id, **gate.as_dict(), **sweep_detail,
     })
     if not gate.passed:
         return gate, None, []
@@ -237,24 +255,38 @@ def decide_and_maybe_issue(
     ok, why = calibration_covers(policy, now)
     if not ok:
         withheld.append(why)
-    if not withheld and moves_in_window(db, case.account_id, now) >= policy.max_moves_per_hour:
+    if not withheld and sweep is not None:
+        if sweep_moves_issued(db, sweep.id) >= sweep.budget:
+            # The sweep's own budget only ends that sweep; it is not an anomaly, so no halt.
+            withheld.append("This sweep's move budget is used up.")
+        elif moves_in_window(db, case.account_id, now, campaign=True) >= policy.max_campaign_moves_per_hour:
+            halt(db, policy, "campaign_rate_cap", now,
+                 f"More than {policy.max_campaign_moves_per_hour} related messages qualified for campaign "
+                 "quarantine within an hour.")
+            withheld.append("Campaign rate cap reached: auto-quarantine halted.")
+        if withheld:
+            sweep.withheld_count = (sweep.withheld_count or 0) + 1
+    elif not withheld and moves_in_window(db, case.account_id, now) >= policy.max_moves_per_hour:
         halt(db, policy, "rate_cap", now,
              f"More than {policy.max_moves_per_hour} messages qualified for auto-quarantine within an hour.")
         withheld.append("Rate cap reached: auto-quarantine halted.")
     if withheld:
         log_event(db, event_type="d7_directive_withheld", account_id=case.account_id,
-                  detail={"case_id": str(case.id), "reasons": withheld})
+                  detail={"case_id": str(case.id), "reasons": withheld, **sweep_detail})
         return gate, None, withheld
 
     row = _new_row(
         account_id=case.account_id, case_id=case.id, kind="move", mailbox=mailbox,
         gmail_message_id=gmail_message_id, fingerprint=fingerprint,
-        ttl=settings.d7_move_directive_ttl_seconds, now=now, actor="cordon:d7", gate=gate.as_dict(),
+        ttl=settings.d7_move_directive_ttl_seconds, now=now,
+        actor="cordon:d7:sweep" if sweep is not None else "cordon:d7", gate=gate.as_dict(),
     )
+    row.sweep_id = sweep.id if sweep is not None else None
     db.add(row)
     db.flush()
     log_event(db, event_type="d7_move_issued", account_id=case.account_id,
-              detail={"action_id": str(row.id), "case_id": str(case.id), "gmail_message_id": gmail_message_id})
+              detail={"action_id": str(row.id), "case_id": str(case.id), "gmail_message_id": gmail_message_id,
+                      **sweep_detail})
     return gate, directive_for(row), []
 
 
@@ -356,10 +388,12 @@ def report_result(db: Session, account_id: uuid.UUID, d: dict, status: str, deta
     if status == "executed":
         row.status, row.executed_at = "executed", now
         case = db.get(Case, row.case_id) if row.case_id else None
-        if row.kind == "move":
+        if row.kind == "move" and row.sweep_id is None:
             _notify_moved(db, row, case)
             policy = get_policy(db, account_id)
             insert_notice = bool(policy and policy.notify_email)
+        elif row.kind == "move":
+            pass  # a sweep move: one summary notification per sweep at /sweeps/{id}/complete
         else:
             move = db.get(MailboxAction, row.parent_id) if row.parent_id else None
             if move is not None and move.status == "executed":
@@ -367,7 +401,8 @@ def report_result(db: Session, account_id: uuid.UUID, d: dict, status: str, deta
     else:
         row.status = status  # aborted | failed
     log_event(db, event_type=f"d7_{row.kind}_{row.status}", account_id=account_id,
-              detail={"action_id": str(row.id), "gmail_message_id": row.gmail_message_id, "detail": row.detail})
+              detail={"action_id": str(row.id), "gmail_message_id": row.gmail_message_id, "detail": row.detail,
+                      **({"sweep_id": str(row.sweep_id)} if row.sweep_id else {})})
     return {"recorded": row.status, "insert_notice": insert_notice}
 
 

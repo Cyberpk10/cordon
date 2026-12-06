@@ -1657,6 +1657,59 @@ class D7InboundRequest(BaseModel):
     # message; it recomputes it from the live message before acting and aborts on a mismatch.
     fingerprint: str = Field(pattern=_SHA256)
     from_addr: str = Field(max_length=320)
+    # Set when the add-on found this message through a campaign sweep or retro-hunt. The gate is
+    # the same; the move counts against the campaign cap and that sweep's budget.
+    sweep_id: UUID | None = None
+
+
+class D7SweepRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox: str = Field(min_length=3, max_length=320)
+    case_id: UUID
+
+
+class D7RetroHuntIndicator(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["from_addr", "sender_domain", "url", "url_domain"]
+    value: str = Field(min_length=3, max_length=500)
+
+
+class D7RetroHuntRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox: str = Field(min_length=3, max_length=320)
+    indicator: D7RetroHuntIndicator | None = None
+    lookback_days: int | None = Field(default=None, ge=1, le=90)
+
+
+class D7SweepPredicate(BaseModel):
+    kind: str
+    query: str
+
+
+class D7SweepPlan(BaseModel):
+    """Search criteria and limits only. There is deliberately no message id, list of ids or
+    directive here: every candidate goes back through /v1/remediation/inbound."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sweep_id: str | None
+    kind: Literal["campaign", "retrohunt"] | None
+    predicates: list[D7SweepPredicate]
+    budget: int
+    max_results_per_predicate: int
+    max_candidates: int
+    lookback_days: int | None
+    expires_at: str | None
+    reason: str | None
+
+
+class D7SweepCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox: str = Field(min_length=3, max_length=320)
 
 
 class D7InboundResponse(BaseModel):
@@ -1730,4 +1783,5 @@ class D7PolicyUpdate(BaseModel):
     mailbox_address: str | None = Field(default=None, max_length=320)
     score_floor: int | None = Field(default=None, ge=55, le=100)
     max_moves_per_hour: int | None = Field(default=None, ge=1, le=50)
+    max_campaign_moves_per_hour: int | None = Field(default=None, ge=1, le=50)
     notify_email: bool | None = None

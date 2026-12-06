@@ -43,6 +43,8 @@ class Attachment:
     # Static inspection result (app.parsing.attachment_inspect), set by the .eml parser.
     # None for chat messages and hand-built test messages.
     inspection: "AttachmentInspection | None" = None
+    # SHA-256 of the decoded payload (the bytes themselves are never kept). None when unknown.
+    sha256: str | None = None
 
 
 @dataclass

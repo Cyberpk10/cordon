@@ -24,7 +24,7 @@ from app.auth.audit_log import log_event
 from app.auth.dependencies import get_current_user, require_admin
 from app.auth.rate_limit import API_KEY_ANALYZE_RATE_LIMIT, limiter
 from app.core.config import settings
-from app.db.models import ApiKey, CalibrationRun, Case, MailboxAction, RuleFeedback, User
+from app.db.models import ApiKey, CalibrationRun, Case, D7Sweep, MailboxAction, RuleFeedback, User
 from app.db.session import get_db
 from app.models.schemas import (
     D7AddonUndoRequest,
@@ -37,8 +37,13 @@ from app.models.schemas import (
     D7ManualRestoreRequest,
     D7PolicyUpdate,
     D7ResultRequest,
+    D7RetroHuntRequest,
+    D7SweepCompleteRequest,
+    D7SweepPlan,
+    D7SweepRequest,
 )
 from app.remediation_d7 import calibration as CAL
+from app.remediation_d7 import campaign as CMP
 from app.remediation_d7 import service as S
 from app.sender_baseline.loader import record_observation
 
@@ -74,6 +79,8 @@ def _protocol(fn):
 def inbound(request: Request, payload: D7InboundRequest, db: Session = Depends(get_db),
             api_key: ApiKey = Depends(get_api_key)) -> D7InboundResponse:
     policy = _owner_policy(db, api_key, payload.mailbox)
+    sweep = (_protocol(lambda: CMP.open_sweep(db, api_key.account_id, payload.sweep_id))
+             if payload.sweep_id is not None else None)
     raw_bytes = _validated_raw_bytes(payload.raw_email)
     content_hash = hashlib.sha256(raw_bytes).hexdigest()
     existing, result = _lookup_or_run(db, api_key, raw_bytes, content_hash)
@@ -98,9 +105,18 @@ def inbound(request: Request, payload: D7InboundRequest, db: Session = Depends(g
         db.commit()
         raise HTTPException(status_code=422, detail="from_addr does not match the analyzed message.")
 
+    if sweep is not None and existing is not None and case.verdict == "malicious":
+        # A sibling Cordon analyzed before the campaign was known: refresh the rules-only D4
+        # investigation so the new campaign/wave evidence counts. The gate itself is unchanged.
+        from app.investigation.build import save_investigation
+
+        try:
+            save_investigation(db, api_key.account_id, case=case, trigger="sweep", use_llm=False)
+        except Exception:  # noqa: BLE001 - a failed refresh just leaves the stored investigation
+            pass
     gate, directive, withheld = S.decide_and_maybe_issue(
         db, case=case, policy=policy, mailbox=payload.mailbox.strip().lower(),
-        gmail_message_id=payload.gmail_message_id, fingerprint=payload.fingerprint,
+        gmail_message_id=payload.gmail_message_id, fingerprint=payload.fingerprint, sweep=sweep,
     )
     db.commit()
     return D7InboundResponse(verdict=case.verdict, score=case.score, case_id=str(case.id),
@@ -154,6 +170,42 @@ def addon_undo(request: Request, payload: D7AddonUndoRequest, db: Session = Depe
     d = _protocol(lambda: S.request_undo(db, move, source="addon", actor=user.email if user else "addon"))
     db.commit()
     return {"directive": d}
+
+
+@v1_router.post("/sweep", response_model=D7SweepPlan)
+@limiter.limit(EXECUTOR_RATE_LIMIT, key_func=api_key_rate_limit_key)
+def sweep(request: Request, payload: D7SweepRequest, db: Session = Depends(get_db),
+          api_key: ApiKey = Depends(get_api_key)) -> dict:
+    """Campaign clawback: Gmail search criteria for the siblings of a just-quarantined case.
+    Criteria only, never a move; each candidate goes back through /inbound."""
+    policy = _owner_policy(db, api_key, payload.mailbox)
+    plan = CMP.plan_sweep(db, policy, payload.mailbox.strip().lower(), payload.case_id)
+    db.commit()
+    return plan
+
+
+@v1_router.post("/retrohunt", response_model=D7SweepPlan)
+@limiter.limit(EXECUTOR_RATE_LIMIT, key_func=api_key_rate_limit_key)
+def retrohunt(request: Request, payload: D7RetroHuntRequest, db: Session = Depends(get_db),
+              api_key: ApiKey = Depends(get_api_key)) -> dict:
+    """Search criteria over the last `lookback_days` for newly known-bad indicators."""
+    policy = _owner_policy(db, api_key, payload.mailbox)
+    indicator = (payload.indicator.kind, payload.indicator.value) if payload.indicator else None
+    plan = CMP.plan_retrohunt(db, policy, payload.mailbox.strip().lower(), indicator=indicator,
+                              lookback_days=payload.lookback_days)
+    db.commit()
+    return plan
+
+
+@v1_router.post("/sweeps/{sweep_id}/complete")
+@limiter.limit(EXECUTOR_RATE_LIMIT, key_func=api_key_rate_limit_key)
+def sweep_complete(request: Request, sweep_id: uuid.UUID, payload: D7SweepCompleteRequest,
+                   db: Session = Depends(get_db), api_key: ApiKey = Depends(get_api_key)) -> dict:
+    """Close a sweep: one summary notification, and whether to insert one summary notice email."""
+    policy = _owner_policy(db, api_key, payload.mailbox)
+    out = _protocol(lambda: CMP.complete(db, policy, sweep_id))
+    db.commit()
+    return out
 
 
 @v1_router.post("/heartbeat")
@@ -247,6 +299,7 @@ def _action_dict(row: MailboxAction, case: Case | None = None) -> dict:
         "executed_at": row.executed_at.isoformat() if row.executed_at else None,
         "undone_at": row.undone_at.isoformat() if row.undone_at else None,
         "undo_source": row.undo_source, "detail": row.detail, "actor": row.actor,
+        "sweep_id": str(row.sweep_id) if row.sweep_id else None,
         "from_addr": case.from_addr if case else None, "subject": case.subject if case else None,
     }
 
@@ -256,7 +309,7 @@ def _state(db: Session, account_id) -> dict:
     policy = S.get_policy(db, account_id)
     actions = (
         db.query(MailboxAction).filter(MailboxAction.account_id == account_id)
-        .order_by(MailboxAction.issued_at.desc()).limit(30).all()
+        .order_by(MailboxAction.issued_at.desc()).limit(80).all()
     )
     cases = {c.id: c for c in db.query(Case).filter(Case.id.in_([a.case_id for a in actions if a.case_id])).all()} \
         if actions else {}
@@ -274,6 +327,7 @@ def _state(db: Session, account_id) -> dict:
         "feedback": sorted(({"indicator_id": i, "false_positives": n} for i, n in feedback),
                            key=lambda r: -r["false_positives"]),
         "kill_switch": S.kill_switch_on(db, account_id),
+        "sweeps": _sweeps(db, account_id),
     }
     if policy is not None:
         heartbeat_age, healthy = heartbeat_health(policy, now)
@@ -289,10 +343,45 @@ def _state(db: Session, account_id) -> dict:
             "mailbox_allowlisted": S.mailbox_allowlisted(policy.mailbox_address),
             "enable_blockers": S.enable_blockers(policy, now),
             "moves_last_hour": S.moves_in_window(db, account_id, now),
+            "max_campaign_moves_per_hour": policy.max_campaign_moves_per_hour,
+            "campaign_moves_last_hour": S.moves_in_window(db, account_id, now, campaign=True),
+            "last_retrohunt_at": policy.last_retrohunt_at.isoformat() if policy.last_retrohunt_at else None,
             "last_heartbeat_at": policy.last_heartbeat_at.isoformat() if policy.last_heartbeat_at else None,
             "heartbeat_age_seconds": heartbeat_age,
             "healthy": healthy,
         }
+    return out
+
+
+def _sweeps(db: Session, account_id) -> list[dict]:
+    """The last 10 sweeps that moved something, each with its seed and member moves' ids."""
+    rows = (
+        db.query(D7Sweep).filter(D7Sweep.account_id == account_id)
+        .order_by(D7Sweep.created_at.desc()).limit(25).all()
+    )
+    out = []
+    for s in rows:
+        members = (
+            db.query(MailboxAction)
+            .filter(MailboxAction.sweep_id == s.id, MailboxAction.kind == "move",
+                    MailboxAction.status.in_(("issued", "claimed", "executed", "undone")))
+            .all()
+        )
+        if not members:
+            continue
+        seed = db.get(Case, s.seed_case_id) if s.seed_case_id else None
+        out.append({
+            "id": str(s.id), "kind": s.kind, "status": s.status,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "seed_action_id": str(s.seed_action_id) if s.seed_action_id else None,
+            "seed_subject": seed.subject if seed else None, "seed_from": seed.from_addr if seed else None,
+            "member_action_ids": [str(m.id) for m in members],
+            "executed": sum(1 for m in members if m.status == "executed"),
+            "undone": sum(1 for m in members if m.status == "undone"),
+            "withheld": s.withheld_count, "lookback_days": s.lookback_days,
+        })
+        if len(out) >= 10:
+            break
     return out
 
 
@@ -315,7 +404,7 @@ def update_policy(payload: D7PolicyUpdate, db: Session = Depends(get_db), user: 
             # A new mailbox is a new owner binding: off until calibrated for it.
             policy.mailbox_address, policy.owner_user_id = mailbox, user.id
             policy.enabled, policy.calibrated_at, policy.calibrated_floor = False, None, None
-    for k in ("score_floor", "max_moves_per_hour", "notify_email"):
+    for k in ("score_floor", "max_moves_per_hour", "max_campaign_moves_per_hour", "notify_email"):
         if k in changes:
             setattr(policy, k, changes[k])
     if policy.enabled and not S.calibration_covers(policy, S.utcnow())[0]:
@@ -382,3 +471,13 @@ def app_undo(action_id: uuid.UUID, db: Session = Depends(get_db), user: User = D
     _protocol(lambda: S.request_undo(db, move, source="app", actor=user.email))
     db.commit()
     return {"queued": True, "detail": "The Gmail add-on restores it on its next run (within about 5 minutes)."}
+
+
+@app_router.post("/sweeps/{sweep_id}/undo")
+def sweep_undo_all(sweep_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    """Undo all in this campaign: one signed single-message undo directive per executed move
+    (the seed and every sibling). The add-on carries them out on its next runs."""
+    n = _protocol(lambda: CMP.undo_all(db, user.account_id, sweep_id, actor=user.email))
+    db.commit()
+    return {"queued": n, "detail": f"The Gmail add-on restores {n} message{'s' if n != 1 else ''} on its next "
+                                   "runs (within about 5 minutes each batch of 20)."}
