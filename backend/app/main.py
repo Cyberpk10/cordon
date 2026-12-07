@@ -15,6 +15,9 @@ from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.defang import DefangedJSONResponse
+from app.api.routes.detonation import router as detonation_router
+from app.api.routes.interstitial import router as interstitial_router
 from app.api.routes.mailbox_remediation import app_router as mailbox_remediation_app_router
 from app.api.routes.mailbox_remediation import v1_router as mailbox_remediation_v1_router
 from app.api.routes.activity_log import router as activity_log_router
@@ -74,6 +77,15 @@ async def lifespan(app: FastAPI):
             purge_old_observations(db)
     except Exception:  # noqa: BLE001
         logger.exception("Purging old sender observations failed; continuing startup")
+    # Detonation screenshots whose cache entry expired (app.detonation). Never blocks startup.
+    try:
+        from app.detonation.service import purge_expired_screenshots
+
+        with SessionLocal() as db:
+            purge_expired_screenshots(db)
+            db.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("Purging detonation screenshots failed; continuing startup")
     yield
 
 
@@ -91,6 +103,8 @@ def create_app() -> FastAPI:
         description="Defensive email-security analysis API.",
         version="0.1.0",
         lifespan=lifespan,
+        # Every JSON response is defanged (app.core.defang): no live attacker link leaves Cordon.
+        default_response_class=DefangedJSONResponse,
         # API docs are a disclosure surface — the full schema, every route, every request/
         # response field — with no purpose in a production deployment nobody but Cordon's
         # own frontend calls. Disabled outright (not just unlinked) so /docs, /redoc, and
@@ -166,6 +180,8 @@ def create_app() -> FastAPI:
     app.include_router(notifications_router)
     app.include_router(mailbox_remediation_v1_router)
     app.include_router(mailbox_remediation_app_router)
+    app.include_router(detonation_router)
+    app.include_router(interstitial_router)
 
     @app.get("/health")
     async def health(db: Session = Depends(get_db)) -> dict[str, str]:

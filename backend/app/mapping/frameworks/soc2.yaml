@@ -114,6 +114,12 @@ mappings:
   # Threat-intelligence enrichment Stage 1 — multi-feed hostname/URL/IP
   # cross-reference (app.threat_intel). See app/threat_intel/data/sources.md.
   LINK_KNOWN_MALICIOUS: [CC6.6, CC7.2]
+  # Detonation (app.indicators.detonation): hosted URL scanners, VirusTotal hash lookup,
+  # and the isolated static attachment worker.
+  URL_DETONATION_MALICIOUS: [CC6.6, CC7.2]
+  URL_DETONATION_SUSPICIOUS: [CC6.6, CC7.2]
+  ATTACHMENT_KNOWN_MALICIOUS: [CC6.6, CC7.2]
+  ATTACHMENT_STATIC_MALICIOUS: [CC6.6, CC7.2]
   SENDER_DOMAIN_KNOWN_BAD: [CC6.6, CC7.2]
   SENDER_IP_KNOWN_MALICIOUS: [CC6.1, CC7.2]
   EVENT_IP_KNOWN_MALICIOUS: [CC6.1, CC7.2]

@@ -388,6 +388,9 @@ class CaseDetailResponse(BaseModel):
     engine_tags: list[str] = Field(default_factory=list)
     campaign_id: UUID | None = None
 
+    # Points detonation findings added to `score` (additive only; see app.detonation).
+    detonation_points: int = 0
+
     model_config = {"from_attributes": True}
 
 
@@ -1550,6 +1553,15 @@ class V1AnalyzeEmailResponse(BaseModel):
     # Additive. Present when the email was saved as a Case and investigated (auto-runs for
     # suspicious/malicious); null for clean mail and unsaved results.
     investigation: V1Investigation | None = None
+    # Additive. The email's links, defanged, each with an interstitial URL (a warning page that
+    # needs an explicit click before it redirects). Empty for clean mail that wasn't saved.
+    links: list["V1Link"] = Field(default_factory=list)
+
+
+class V1Link(BaseModel):
+    defanged: str
+    domain: str
+    interstitial_url: str | None = None
 
 
 class V1AssistantTurn(BaseModel):

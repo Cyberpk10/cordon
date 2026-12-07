@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.detonation.service import after_case_saved as detonation_after_case_saved
 from app.analysis.email_pipeline import run_email_pipeline
 from app.auth.audit_log import log_event
 from app.auth.rate_limit import limiter
@@ -195,6 +196,7 @@ async def receive_inbound_email(
     db.flush()
     record_campaign_indicators(db, case)  # D7 clawback/retro-hunt; malicious only, never raises
     maybe_auto_investigate(db, account.id, case=case)
+    detonation_after_case_saved(db, case)  # cached results now (additive only); scans after commit
 
     log_event(
         db,
@@ -207,5 +209,5 @@ async def receive_inbound_email(
     db.refresh(case)
 
     return InboundEmailResponse(
-        status="created", case_id=case.id, verdict=result.verdict, score=result.score
+        status="created", case_id=case.id, verdict=case.verdict, score=case.score
     )

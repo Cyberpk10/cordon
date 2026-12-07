@@ -284,6 +284,22 @@ function buildResultCard_(r) {
       .addWidget(CardService.newTextParagraph().setText(bullets)));
   }
 
+  // Links: shown defanged, never live. "Open safely" goes to Cordon's warning page (/r/...),
+  // which shows the real destination and needs an explicit click before it redirects.
+  var links = (r.links || []).slice(0, 5);
+  if (links.length && r.verdict !== 'clean') {
+    var linkSection = CardService.newCardSection().setHeader('Links in this email');
+    links.forEach(function (l) {
+      var w = CardService.newDecoratedText().setText(escape_(l.defanged)).setWrapText(true);
+      if (l.interstitial_url && l.interstitial_url.indexOf(CORDON_API_BASE + '/r/') === 0) {
+        w.setButton(CardService.newTextButton().setText('Open safely')
+          .setOpenLink(CardService.newOpenLink().setUrl(l.interstitial_url)));
+      }
+      linkSection.addWidget(w);
+    });
+    card.addSection(linkSection);
+  }
+
   var auth = r.auth || {};
   card.addSection(CardService.newCardSection()
     .setHeader('Sender authentication')
@@ -444,10 +460,24 @@ function formValue_(e, name) {
 /** API text is rendered inside CardService's small HTML subset; escape it so a title can
  * never inject markup into the card. */
 function escape_(s) {
-  return String(s)
+  return defang_(String(s))
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+/** Defang any URL or domain in text so it can't be clicked or auto-linked: https://evil.com/x ->
+ * hxxps://evil[.]com/x, evil.com -> evil[.]com (email domains too, since Gmail turns plain-text
+ * addresses and domains in notice emails into links). The backend already defangs everything it
+ * returns (app.core.defang); this is the add-on's own second layer. Idempotent. */
+function defang_(text) {
+  return String(text)
+    .replace(/\b(h)(tt)(ps?):\/\//gi, function (_m, h, _t, rest) { return h + 'xx' + rest + '://'; })
+    .replace(/\bftp(s?):\/\//gi, 'fxp$1://')
+    .replace(/([A-Za-z0-9-])\.(?=[A-Za-z0-9-]*[A-Za-z][A-Za-z0-9-]*(?:[.\/:?#\s)\]>,;'"]|$))/g, function (m, c, offset, str) {
+      // Only inside something host-like: the dot must sit between two label characters.
+      return c + '[.]';
+    });
 }
 
 
@@ -984,8 +1014,9 @@ function readMessage_(id) {
 function insertNotice_(meta) {
   try {
     var mailbox = mailbox_(false);
+    // Sender and subject are attacker-controlled: defanged so Gmail can't auto-link them.
     var body = 'Cordon moved a message out of your inbox into the "' + D7_LABEL + '" label.\r\n\r\n' +
-      'From: ' + meta.fromAddr + '\r\nSubject: ' + meta.subject + '\r\n\r\n' +
+      'From: ' + defang_(meta.fromAddr) + '\r\nSubject: ' + defang_(meta.subject) + '\r\n\r\n' +
       'Nothing was deleted. Not phishing? Open it in the "' + D7_LABEL + '" label and tap ' +
       '"Undo / Not phishing" in the Cordon panel, or use Undo in Cordon.\r\n';
     var rfc822 = 'From: Cordon <' + mailbox + '>\r\nTo: ' + mailbox + '\r\n' +

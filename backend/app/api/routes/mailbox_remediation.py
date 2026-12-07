@@ -13,6 +13,7 @@ import hashlib
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -47,7 +48,9 @@ from app.remediation_d7 import campaign as CMP
 from app.remediation_d7 import service as S
 from app.sender_baseline.loader import record_observation
 
-v1_router = APIRouter(prefix="/v1/remediation", tags=["d7"])
+# Machine-to-machine (the add-on): signed directives and search predicates must pass byte-for-byte,
+# so this router opts out of the app-wide defanged response class. Nothing here is displayed.
+v1_router = APIRouter(prefix="/v1/remediation", tags=["d7"], default_response_class=JSONResponse)
 app_router = APIRouter(prefix="/api/remediation/mailbox", tags=["d7"])
 
 EXECUTOR_RATE_LIMIT = "120/minute"

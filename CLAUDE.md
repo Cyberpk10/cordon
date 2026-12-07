@@ -112,7 +112,8 @@ raw bytes -> parse_eml() -> run_indicators() -> [optional ML predict()] -> fuse(
 
 - `app/parsing/eml_parser.py` + `app/parsing/auth_results.py` — parses `.eml` bytes, including
   `Authentication-Results` (SPF/DKIM/DMARC are read from this header, never independently
-  re-verified — no outbound network/DNS calls anywhere in analysis).
+  re-verified — no outbound network/DNS calls anywhere in analysis; detonation scanners run
+  only after a case is saved, see "Link defang + detonation" below).
 - `app/indicators/` — one module per deterministic rule (sender/reply-to mismatch, look-alike
   domains, urgency language, credential/payment requests, link analysis, attachment risk, auth
   failures, AI-authored-text heuristics, chat context). `engine.py` is a flat registry +
@@ -275,6 +276,38 @@ Gmail only. No shadow mode: off until a one-shot calibration and an explicit ena
   metadata rows persist. Enabling needs a run within 7 days at a floor ≤ the current one.
 - UI: `settings/AutoQuarantinePanel.tsx`, `CaseQuarantineBanner.tsx`. Tests:
   `tests/unit/test_d7_gate.py`, `tests/integration/test_mailbox_remediation_d7.py`.
+
+**Link defang + detonation** — `app/core/defang.py`, `app/links/tokens.py`,
+`app/api/routes/{interstitial,detonation}.py`, `app/detonation/`, `app/indicators/detonation.py`:
+- Never a live attacker link. `DefangedJSONResponse` is the app's default response class: every
+  string in every JSON response goes through `defang_text` (`https://a.b/x` → `hxxps://a[.]b/x`,
+  also `www.` and `domain/path`; bare domains and email addresses are left alone), except values
+  under keys ending `_url` (Cordon's own links), so never put an attacker URL under such a key.
+  The D7 machine router (`/v1/remediation`) opts out with `JSONResponse` (signed directives must
+  pass byte-for-byte). PDF/JSON report builders defang too; Code.gs has its own `defang_()` for
+  card text and notice emails; the frontend's `lib/defang.ts` is a second layer. Stored rows stay raw.
+- Interstitial: `GET /r/{token}` (public; `LinkToken`, per account+URL, 30-day TTL) renders a
+  warning page (defanged destination, case verdict, detonation verdicts) with no script, no
+  redirect and no link; only `POST /r/{token}/continue` answers 303. Case links come from
+  `GET /api/cases/{id}/detonation`; `/v1/analyze/email` has an additive `links` key.
+- Detonation (all flags off by default; on without a key → skipped): after a Suspicious/Malicious
+  email case is saved, `service.after_case_saved` folds cached results in and schedules a
+  background job (after commit) that runs the static worker, VirusTotal hash lookups (never an
+  upload), and urlscan.io / VirusTotal URL scans (≤5 URLs, plus URLs found in attachments).
+  Results are cached per account (`DetonationResult`); per-provider budgets (`budget.py`);
+  `DETONATION_DRY_RUN` records what would be sent and calls nothing. Provider errors keep the
+  score. Findings (`URL_DETONATION_MALICIOUS`/`_SUSPICIOUS`, `ATTACHMENT_KNOWN_MALICIOUS`,
+  `ATTACHMENT_STATIC_MALICIOUS`) are additive only, capped by
+  `risk_engine.DETONATION_MAX_CONTRIBUTION_POINTS` (35), recorded as `Case.detonation_points`,
+  and subtracted by the D7 rules score. A finished job never re-triggers D7.
+- `static_worker.py` is a standalone stdlib-only script run as `python -I -S -B` with an empty
+  env and a temp cwd (`sandbox.py`). Before reading input it sets rlimits (CPU, memory, no file
+  writes, no child processes), replaces socket/DNS with raisers and tries a fresh network
+  namespace on Linux. It parses the raw .eml and inspects attachments (VBA via MS-OVBA
+  decompression, PDF actions, LNK, scripts, HTML, archives one level deep); nothing executed.
+- Tests: `tests/unit/test_defang.py`, `tests/unit/test_detonation.py` (incl. isolation probes),
+  `tests/integration/test_detonation_and_defang.py` (respx-faked providers). conftest pins the
+  flags off and runs jobs inline (`service.RUN_IN_BACKGROUND = False`).
 
 **M6 autonomy (legacy)** — `actions.py`, `policy.py`, `executor.py`, `connector_factory.py`,
 `graph_connector.py`: the earlier mailbox/identity action catalog and the real Microsoft Graph

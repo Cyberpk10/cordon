@@ -116,6 +116,21 @@ def _test_database(monkeypatch, tmp_path, _test_engine):
     monkeypatch.setattr(settings, "raw_email_storage_dir", str(tmp_path / "raw_emails"))
     monkeypatch.setattr(settings, "audit_report_storage_dir", str(tmp_path / "audit_reports"))
 
+    # Detonation: off regardless of local .env, jobs inline on the test DB, no real sleeping.
+    from app.detonation import budget as detonation_budget
+    from app.detonation import service as detonation_service
+
+    for flag in ("enable_urlscan", "enable_virustotal", "enable_static_attachment_sandbox", "detonation_dry_run",
+                 "vt_submit_urls"):
+        monkeypatch.setattr(settings, flag, False)
+    monkeypatch.setattr(settings, "urlscan_api_key", "")
+    monkeypatch.setattr(settings, "virustotal_api_key", "")
+    monkeypatch.setattr(settings, "detonation_storage_dir", str(tmp_path / "detonation"))
+    monkeypatch.setattr(detonation_service, "RUN_IN_BACKGROUND", False)
+    monkeypatch.setattr(detonation_service, "SESSION_FACTORY", TestingSessionLocal)
+    monkeypatch.setattr(detonation_service, "_sleep", lambda _s: None)
+    detonation_budget.reset()
+
     yield
 
     app.dependency_overrides.pop(get_db, None)

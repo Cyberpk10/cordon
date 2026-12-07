@@ -156,6 +156,12 @@ mappings:
   # Threat-intelligence enrichment Stage 1 — multi-feed hostname/URL/IP cross-reference
   # (app.threat_intel). See app/threat_intel/data/sources.md for feed provenance/licenses.
   LINK_KNOWN_MALICIOUS: [T1204.001, T1583.001]
+  # Detonation (app.indicators.detonation): hosted URL scanners, VirusTotal hash lookup,
+  # and the isolated static attachment worker.
+  URL_DETONATION_MALICIOUS: [T1204.001, T1566.002]
+  URL_DETONATION_SUSPICIOUS: [T1204.001, T1566.002]
+  ATTACHMENT_KNOWN_MALICIOUS: [T1566.001, T1204.002]
+  ATTACHMENT_STATIC_MALICIOUS: [T1566.001, T1204.002]
   SENDER_DOMAIN_KNOWN_BAD: [T1583.001]
   SENDER_IP_KNOWN_MALICIOUS: [T1071]
   EVENT_IP_KNOWN_MALICIOUS: [T1071]

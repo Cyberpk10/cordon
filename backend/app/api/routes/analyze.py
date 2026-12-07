@@ -17,12 +17,13 @@ from app.analysis.email_pipeline import PipelineResult, run_email_pipeline
 from app.auth.dependencies import get_current_user
 from app.core.config import settings
 from app.core.time import to_naive_utc
+from app.detonation.service import after_case_saved as detonation_after_case_saved
 from app.db.models import Case, User
 from app.db.session import get_db
 from app.early_warning.hooks import evaluate_actors
 from app.investigation.build import maybe_auto_investigate
 from app.remediation_d7.campaign import record_indicators as record_campaign_indicators
-from app.models.schemas import AnalyzeResponse, AnalyzeTextRequest, EmailSummary
+from app.models.schemas import AnalyzeResponse, AnalyzeTextRequest, EmailSummary, FrameworkControlRef, Indicator, Verdict
 from app.sender_baseline.loader import baseline_lookup_for, record_observation
 from app.sender_history.loader import load_sender_history
 from app.storage.raw_email_store import save_raw_email
@@ -114,17 +115,23 @@ def persist_case_and_build_response(
     db.flush()
     record_campaign_indicators(db, case)  # D7 clawback/retro-hunt; malicious only, never raises
     maybe_auto_investigate(db, current_user.account_id, case=case)
+    # Cached detonation results fold in now (additive only); scans run after commit.
+    detonation_after_case_saved(db, case)
     db.commit()
     db.refresh(case)
 
+    rescored = case.score != result.score
     return AnalyzeResponse(
         id=case.id,
         created_at=case.created_at,
-        verdict=result.verdict,
-        score=result.score,
+        verdict=Verdict(case.verdict) if rescored else result.verdict,
+        score=case.score if rescored else result.score,
         summary=summary,
-        indicators=result.indicators,
-        framework_mappings=result.framework_mappings,
+        indicators=[Indicator.model_validate(i) for i in case.indicators] if rescored else result.indicators,
+        framework_mappings=(
+            {k: [FrameworkControlRef.model_validate(r) for r in refs] for k, refs in case.framework_mappings.items()}
+            if rescored else result.framework_mappings
+        ),
         analyst_narrative=result.analyst_narrative,
         analyst_model=result.analyst_model,
         llm_intent_category=result.llm_intent_category,

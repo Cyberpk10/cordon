@@ -276,6 +276,10 @@ class Case(Base):
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("case_campaigns.id", ondelete="SET NULL"), nullable=True
     )
+    # Points from detonation findings (app.indicators.detonation) folded into `score`, capped at
+    # risk_engine.DETONATION_MAX_CONTRIBUTION_POINTS. Additive only; the D7 gate subtracts it, the
+    # same way it subtracts llm_intent_risk, so a third-party scanner verdict never moves mail.
+    detonation_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     labels: Mapped[list["Label"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -1395,3 +1399,71 @@ class RuleFeedback(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
+
+
+class DetonationResult(Base):
+    """One provider's verdict on one URL or attachment (app.detonation), cached per account.
+    kind: url | file. key: the normalized URL or the SHA-256. provider: urlscan | virustotal |
+    static. status: pending | complete | error | skipped | dry_run | quota. verdict: malicious |
+    suspicious | clean | unknown. `behavior` holds observed behavior (VT sandbox highlights or the
+    isolated static worker's findings); `screenshot_path` a file under the detonation storage dir.
+    Never holds attachment bytes."""
+
+    __tablename__ = "detonation_results"
+    __table_args__ = (
+        UniqueConstraint("account_id", "kind", "key", "provider", name="uq_detonation_key"),
+        Index("ix_detonation_case", "case_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    # The case that first asked for this result (others share it through the cache).
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    key: Mapped[str] = mapped_column(String, nullable=False)
+    provider: Mapped[str] = mapped_column(String, nullable=False)
+    # Display name (an attachment's filename as the static worker saw it).
+    label: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+    reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    verdict: Mapped[str | None] = mapped_column(String, nullable=True)
+    categories: Mapped[list] = mapped_column(_JSONVariant, nullable=False, default=list)
+    detections: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    behavior: Mapped[list] = mapped_column(_JSONVariant, nullable=False, default=list)
+    screenshot_path: Mapped[str | None] = mapped_column(String, nullable=True)
+    report_ref: Mapped[str | None] = mapped_column(String, nullable=True)
+    provider_ref: Mapped[str | None] = mapped_column(String, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LinkToken(Base):
+    """An opaque token for the /r/{token} interstitial: maps to one stored URL, per account.
+    The token grants nothing but a warning page and, after an explicit click, a redirect to a
+    URL Cordon already flagged, so it's stored as-is (stable per account+URL)."""
+
+    __tablename__ = "link_tokens"
+    __table_args__ = (UniqueConstraint("account_id", "url_hash", name="uq_link_token_url"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    token: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    url: Mapped[str] = mapped_column(String, nullable=False)
+    url_hash: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

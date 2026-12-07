@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -30,6 +30,7 @@ from reportlab.platypus import (
 )
 
 from app.reports.executive_summary import ExecutiveSummary
+from app.core.defang import defang_payload, defang_text
 from app.reports.gather import ReportMetrics
 
 _LOGO_PATH = Path(__file__).parent / "assets" / "cordon-logo.png"
@@ -66,6 +67,11 @@ class ReportContext:
     metrics: ReportMetrics
     executive_summary: ExecutiveSummary
 
+
+
+def xml_escape(text: str) -> str:
+    """Escape for reportlab markup, defanged first: PDF viewers auto-link plain URLs."""
+    return _xml_escape(defang_text(text))
 
 def _fmt_pct(value: float) -> str:
     return f"{value:g}%"
@@ -125,7 +131,7 @@ def build_json_report(ctx: ReportContext) -> bytes:
             "methodology": METHODOLOGY_NOTE,
         }
     }
-    return json.dumps(payload, indent=2).encode("utf-8")
+    return json.dumps(defang_payload(payload), indent=2).encode("utf-8")
 
 
 def _draw_page_chrome(canvas, doc) -> None:

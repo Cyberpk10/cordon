@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import escape as _xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -28,6 +28,7 @@ from reportlab.platypus import (
 )
 
 from app.audit.aggregation import ControlEvidence, InvestigationEvidence
+from app.core.defang import defang_payload, defang_text
 
 NAVY = colors.HexColor("#0f172a")
 SLATE_BORDER = colors.HexColor("#cbd5e1")
@@ -78,6 +79,11 @@ class ReportContext:
     # (an investigation isn't framework-specific, so it's not folded into `controls` above).
     investigations: list[InvestigationEvidence] = field(default_factory=list)
 
+
+
+def xml_escape(text: str) -> str:
+    """Escape for reportlab markup, defanged first: PDF viewers auto-link plain URLs."""
+    return _xml_escape(defang_text(text))
 
 def _integrity_text(ctx: ReportContext) -> str:
     return (
@@ -149,7 +155,7 @@ def build_json_report(ctx: ReportContext) -> bytes:
             ],
         }
     }
-    return json.dumps(payload, indent=2).encode("utf-8")
+    return json.dumps(defang_payload(payload), indent=2).encode("utf-8")
 
 
 def build_pdf_report(ctx: ReportContext) -> bytes:

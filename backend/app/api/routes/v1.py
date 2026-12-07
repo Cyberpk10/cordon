@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 from app.analysis import result_cache
 from app.analysis.email_pipeline import PipelineResult, run_email_pipeline
 from app.analysis.public_contract import build_public_result, public_verdict
+from app.links.tokens import link_views
 from app.api.routes.analyze import persist_case_and_build_response
 from app.assistant.answer import answer_question
 from app.assistant.facts import build_facts
@@ -61,6 +62,7 @@ from app.models.schemas import (
     V1AssistantResponse,
     V1GroundedOn,
     V1Investigation,
+    V1Link,
     Verdict,
 )
 from app.parsing.eml_parser import parse_eml
@@ -247,6 +249,15 @@ def _from_pipeline_result(result: PipelineResult) -> V1AnalyzeEmailResponse:
     )
 
 
+def _links(db: Session, account_id, case: Case | None, artifacts: dict | None = None) -> list[V1Link]:
+    """The email's links, defanged, each behind an interstitial (app.links.tokens). Same output
+    whether or not the email was saved."""
+    art = (case.artifacts if case is not None else artifacts) or {}
+    hrefs = list(art.get("link_hrefs") or [])
+    return [V1Link(defanged=v["defanged"], domain=v["domain"], interstitial_url=v["interstitial_url"])
+            for v in link_views(db, account_id, hrefs, case.id if case is not None else None, limit=10)]
+
+
 def _validated_raw_bytes(raw_email: str) -> bytes:
     if not raw_email.strip():
         raise HTTPException(status_code=422, detail="raw_email is empty.")
@@ -294,8 +305,10 @@ def analyze_email_v1(
     content_hash = hashlib.sha256(raw_bytes).hexdigest()
     existing, result = _lookup_or_run(db, api_key, raw_bytes, content_hash)
     if existing is not None:
-        db.commit()  # persist last_used_at
-        return _from_existing_case(existing, raw_bytes, db)
+        response = _from_existing_case(existing, raw_bytes, db).model_copy(
+            update={"links": _links(db, api_key.account_id, existing)})
+        db.commit()  # persist last_used_at and any new link tokens
+        return response
     assert result is not None
 
     if payload.persist == "if_not_clean" and public_verdict(result.verdict) == "clean":
@@ -306,18 +319,25 @@ def analyze_email_v1(
         record_observation(
             db, api_key.account_id, content_hash, result.sender_signals, result.verdict.value
         )
-        db.commit()  # persist last_used_at and the observation
-        return _from_pipeline_result(result)
+        response = _from_pipeline_result(result).model_copy(
+            update={"links": _links(db, api_key.account_id, None, result.artifacts)})
+        db.commit()  # persist last_used_at, the observation and any new link tokens
+        return response
 
     user = db.get(User, api_key.user_id)  # get_api_key already verified it exists and is active
     subject = result.parsed.subject or "api-email"
     saved = persist_case_and_build_response(
         raw_bytes, subject[:200] + ".eml", result, user, db, content_hash=content_hash
     )
-    response = _from_pipeline_result(result)
+    saved_case = db.get(Case, saved.id)
+    # A cached detonation result may have raised the saved case's score: report what was saved.
+    response = (_from_existing_case(saved_case, raw_bytes) if saved_case is not None and saved_case.score != result.score
+                else _from_pipeline_result(result))
     investigation = _investigation_field(db, api_key.account_id, saved.id)["investigation"]
     if investigation is not None:
         response = response.model_copy(update={"investigation": V1Investigation.model_validate(investigation)})
+    response = response.model_copy(update={"links": _links(db, api_key.account_id, saved_case)})
+    db.commit()
     return response
 
 

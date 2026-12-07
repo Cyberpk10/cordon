@@ -818,5 +818,57 @@ class Settings:
         default_factory=lambda: os.environ.get("D7_QUARANTINE_LABEL", "Cordon Quarantine")
     )
 
+    # Link defang + interstitial. Every JSON response is defanged (app.core.defang); a link a
+    # person may need to reach goes through GET /r/{token}, a warning page on this backend that
+    # needs an explicit "I understand, continue" click (a POST) before it redirects. This is the
+    # absolute base for those links (the add-on and notice emails need a full URL).
+    public_api_base_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "PUBLIC_API_BASE_URL", "https://aegis-backend-zbcr.onrender.com"
+        ).rstrip("/")
+    )
+    link_token_ttl_days: int = field(default_factory=lambda: int(os.environ.get("LINK_TOKEN_TTL_DAYS", "30")))
+
+    # Detonation (app.detonation). URLs from Suspicious/Malicious cases go to hosted scanners
+    # (urlscan.io, VirusTotal): scanning runs on the provider's infrastructure, never here.
+    # Attachments get a VirusTotal hash lookup (files are never uploaded) and static analysis in
+    # an isolated, network-less, resource-limited subprocess (app.detonation.static_worker):
+    # nothing is executed. All off by default; a flag that's on without its key is skipped.
+    # Findings are additive only (a clean scan never lowers a score) and capped; the D7 gate
+    # ignores them. Analysis itself still makes no outbound call: indicators read only cached
+    # results, and scanner calls run in background jobs after the case is saved.
+    # Note: VirusTotal's free public API isn't licensed for commercial products.
+    enable_urlscan: bool = field(default_factory=lambda: _env_bool("ENABLE_URLSCAN", False))
+    urlscan_api_key: str = field(default_factory=lambda: os.environ.get("URLSCAN_API_KEY", ""))
+    # public | unlisted | private. unlisted: not in urlscan's public feed, still visible to
+    # urlscan's vetted researchers. Submitted URLs can carry tokens or personal data.
+    urlscan_visibility: str = field(default_factory=lambda: os.environ.get("URLSCAN_VISIBILITY", "unlisted"))
+    urlscan_daily_budget: int = field(default_factory=lambda: int(os.environ.get("URLSCAN_DAILY_BUDGET", "50")))
+    enable_virustotal: bool = field(default_factory=lambda: _env_bool("ENABLE_VIRUSTOTAL", False))
+    virustotal_api_key: str = field(default_factory=lambda: os.environ.get("VIRUSTOTAL_API_KEY", ""))
+    # Off: only look up URLs VirusTotal already knows. On: submit unknown URLs (VT shares
+    # submissions with its community).
+    vt_submit_urls: bool = field(default_factory=lambda: _env_bool("VT_SUBMIT_URLS", False))
+    vt_daily_budget: int = field(default_factory=lambda: int(os.environ.get("VT_DAILY_BUDGET", "300")))
+    vt_per_minute_budget: int = field(default_factory=lambda: int(os.environ.get("VT_PER_MINUTE_BUDGET", "4")))
+    enable_static_attachment_sandbox: bool = field(
+        default_factory=lambda: _env_bool("ENABLE_STATIC_ATTACHMENT_SANDBOX", False)
+    )
+    # Log and record what would be submitted; make no network call.
+    detonation_dry_run: bool = field(default_factory=lambda: _env_bool("DETONATION_DRY_RUN", False))
+    detonation_max_urls_per_case: int = field(
+        default_factory=lambda: int(os.environ.get("DETONATION_MAX_URLS_PER_CASE", "5"))
+    )
+    detonation_cache_ttl_hours: int = field(
+        default_factory=lambda: int(os.environ.get("DETONATION_CACHE_TTL_HOURS", "168"))
+    )
+    detonation_error_ttl_minutes: int = field(
+        default_factory=lambda: int(os.environ.get("DETONATION_ERROR_TTL_MINUTES", "60"))
+    )
+    detonation_poll_seconds: int = field(default_factory=lambda: int(os.environ.get("DETONATION_POLL_SECONDS", "90")))
+    detonation_storage_dir: str = field(
+        default_factory=lambda: os.environ.get("DETONATION_STORAGE_DIR", "./data/detonation")
+    )
+
 
 settings = Settings()

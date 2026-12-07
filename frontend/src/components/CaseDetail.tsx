@@ -7,6 +7,7 @@ import IndicatorList from "./IndicatorList";
 import InvestigationPanel from "./InvestigationPanel";
 import MultiAgentPanel from "./MultiAgentPanel";
 import CaseQuarantineBanner from "./CaseQuarantineBanner";
+import DetonationPanel from "./DetonationPanel";
 import IpWithLocation from "./ip/IpWithLocation";
 import SenderIpPanel from "./ip/SenderIpPanel";
 import SenderBaselinePanel from "./ip/SenderBaselinePanel";
@@ -177,6 +178,8 @@ export default function CaseDetail({ caseId, onBack, onDeleted }: CaseDetailProp
           />
 
           <SenderBaselinePanel finding={caseData.account_takeover} baseline={caseData.sender_baseline} />
+
+          <DetonationPanel caseId={caseData.id} />
 
           <SenderIpPanel info={caseData.sender_ip_info} />
 

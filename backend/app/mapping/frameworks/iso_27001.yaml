@@ -103,6 +103,12 @@ mappings:
   # Threat-intelligence enrichment Stage 1 — multi-feed hostname/URL/IP
   # cross-reference (app.threat_intel). See app/threat_intel/data/sources.md.
   LINK_KNOWN_MALICIOUS: [A.8.23]
+  # Detonation (app.indicators.detonation): hosted URL scanners, VirusTotal hash lookup,
+  # and the isolated static attachment worker.
+  URL_DETONATION_MALICIOUS: [A.8.23]
+  URL_DETONATION_SUSPICIOUS: [A.8.23]
+  ATTACHMENT_KNOWN_MALICIOUS: [A.8.7]
+  ATTACHMENT_STATIC_MALICIOUS: [A.8.7]
   SENDER_DOMAIN_KNOWN_BAD: [A.8.23]
   SENDER_IP_KNOWN_MALICIOUS: [A.8.16]
   EVENT_IP_KNOWN_MALICIOUS: [A.8.16]

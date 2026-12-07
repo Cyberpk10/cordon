@@ -991,3 +991,63 @@ export async function undoMailboxAction(actionId: string): Promise<{ queued: boo
 export async function undoMailboxSweep(sweepId: string): Promise<{ queued: number; detail: string }> {
   return jsonOrThrow(await apiFetch(`${MAILBOX_BASE}/sweeps/${sweepId}/undo`, { method: "POST" }));
 }
+
+// ---- Detonation (app/detonation) -------------------------------------------------------------
+
+export type DetonationProviderState = "off" | "no_key" | "dry_run" | "on";
+
+export interface DetonationResultView {
+  id: string;
+  provider: "urlscan" | "virustotal" | "static";
+  status: "pending" | "complete" | "error" | "dry_run" | "quota" | "skipped";
+  reason: string | null;
+  verdict: "malicious" | "suspicious" | "clean" | "unknown" | null;
+  categories: string[];
+  detections: number | null;
+  behavior: string[];
+  report_url: string | null;
+  screenshot_url: string | null;
+  completed_at: string | null;
+}
+
+export interface DetonationLink {
+  /** Already defanged by the backend; never a live link. */
+  defanged: string;
+  domain: string;
+  /** Cordon's warning page; it needs an explicit click before it redirects. */
+  interstitial_url: string | null;
+  from_attachment?: boolean;
+  results: DetonationResultView[];
+}
+
+export interface DetonationAttachment {
+  sha256: string;
+  label: string | null;
+  results: DetonationResultView[];
+}
+
+export interface CaseDetonation {
+  providers: { urlscan: DetonationProviderState; virustotal: DetonationProviderState; static: "off" | "on" };
+  eligible: boolean;
+  pending: boolean;
+  detonation_points: number;
+  links: DetonationLink[];
+  attachments: DetonationAttachment[];
+  started?: boolean;
+}
+
+export async function getCaseDetonation(caseId: string): Promise<CaseDetonation> {
+  return jsonOrThrow(await apiFetch(`/api/cases/${caseId}/detonation`));
+}
+
+export async function detonateCase(caseId: string): Promise<CaseDetonation> {
+  return jsonOrThrow(await apiFetch(`/api/cases/${caseId}/detonate`, { method: "POST" }));
+}
+
+/** The scanner's screenshot as an object URL (fetched with auth). Revoke it when done. */
+export async function fetchDetonationScreenshot(path: string): Promise<string | null> {
+  const response = await apiFetch(path);
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  return blob.type === "image/png" ? URL.createObjectURL(blob) : null;
+}

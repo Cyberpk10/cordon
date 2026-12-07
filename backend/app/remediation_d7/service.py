@@ -160,7 +160,9 @@ def halt(db: Session, policy: MailboxRemediationPolicy, reason: str, now: dateti
 
 
 def rule_score_of(case: Case) -> int:
-    return int(case.score or 0) - int(case.llm_intent_risk or 0)
+    # Neither the LLM's additive signal nor detonation points (a third-party scanner's verdict)
+    # count toward a move: both are subtracted, so calibrations stay valid.
+    return int(case.score or 0) - int(case.llm_intent_risk or 0) - int(getattr(case, "detonation_points", 0) or 0)
 
 
 def rules_synthesis(db: Session, case: Case) -> dict | None:

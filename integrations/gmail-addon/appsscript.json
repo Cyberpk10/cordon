@@ -29,6 +29,10 @@
         "secondaryColor": "#5a6cf0"
       },
       "useLocaleFromApp": true,
+      "openLinkUrlPrefixes": [
+        "https://app.cordoncybersec.us/",
+        "https://aegis-backend-zbcr.onrender.com/r/"
+      ],
       "homepageTrigger": {
         "runFunction": "onHomepage",
         "enabled": true

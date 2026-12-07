@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.indicators.detonation import DETONATION_IDS
 from app.models.schemas import Indicator, Verdict
 
 SAFE_MAX = 24
@@ -39,13 +40,21 @@ ML_MAX_CONTRIBUTION_POINTS = 15
 # before it ever reaches this module.
 LLM_INTENT_MAX_CONTRIBUTION_POINTS = 20
 
+# Detonation findings (app.indicators.detonation: hosted URL scanners, a VirusTotal hash lookup,
+# the isolated static attachment worker) together add at most this many points. They are
+# additive only by construction: a clean scan produces no finding, so it can't lower a score.
+# The D7 gate subtracts them (Case.detonation_points) so a third-party verdict never moves mail.
+DETONATION_MAX_CONTRIBUTION_POINTS = 35
+
 
 def compute_score(
     indicators: list[Indicator],
     ml_probability: float | None = None,
     llm_intent_risk: float | None = None,
 ) -> int:
-    total = sum(indicator.score for indicator in indicators)
+    total = sum(indicator.score for indicator in indicators if indicator.id not in DETONATION_IDS)
+    detonation = sum(max(0.0, indicator.score) for indicator in indicators if indicator.id in DETONATION_IDS)
+    total += min(DETONATION_MAX_CONTRIBUTION_POINTS, detonation)
     if ml_probability is not None:
         total += (ml_probability - 0.5) * 2 * ML_MAX_CONTRIBUTION_POINTS
     if llm_intent_risk is not None:

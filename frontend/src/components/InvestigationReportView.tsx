@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Bot, ListChecks, Radar, ShieldCheck, Users } from "lucide-react";
 import type { Investigation, InvestigationEvidenceItem, InvestigationReport } from "../types/analysis";
 import { Badge, type BadgeTone } from "./ui";
+import { defangText } from "../lib/defang";
 
 const CONFIDENCE_TONE: Record<InvestigationReport["confidence"]["level"], BadgeTone> = {
   high: "success",
@@ -49,7 +50,7 @@ function EvidenceText({ item }: { item: InvestigationEvidenceItem | undefined })
   return (
     <p className="mt-1 rounded-control border border-line bg-surface-panel px-3 py-2 text-xs text-fg-secondary">
       <span className="font-mono font-semibold text-fg">{item.id}</span> · {item.source.replace(/_/g, " ")} ·{" "}
-      {item.text}
+      {defangText(item.text)}
     </p>
   );
 }
@@ -85,7 +86,7 @@ export default function InvestigationReportView({ investigation }: { investigati
         <ul className="mt-3 flex flex-col gap-2">
           {report.claims.map((claim, i) => (
             <li key={i} className="text-sm leading-relaxed text-fg-secondary">
-              {claim.text}
+              {defangText(claim.text)}
               <EvidenceChips ids={claim.evidence_ids} open={openEv} onToggle={toggle} />
               {openEv && claim.evidence_ids.includes(openEv) && <EvidenceText item={evidence.get(openEv)} />}
             </li>
@@ -199,7 +200,7 @@ export default function InvestigationReportView({ investigation }: { investigati
         <ol className="mt-2 flex flex-col gap-1">
           {(investigation.evidence ?? []).map((e) => (
             <li key={e.id} className="text-xs text-fg-secondary">
-              <span className="font-mono font-semibold text-fg">{e.id}</span> · {e.source.replace(/_/g, " ")} · {e.text}
+              <span className="font-mono font-semibold text-fg">{e.id}</span> · {e.source.replace(/_/g, " ")} · {defangText(e.text)}
             </li>
           ))}
         </ol>

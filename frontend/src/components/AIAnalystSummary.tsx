@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { Badge, Card } from "./ui";
+import { defangText } from "../lib/defang";
 
 interface AIAnalystSummaryProps {
   narrative: string | null;
@@ -20,7 +21,7 @@ export default function AIAnalystSummary({ narrative, model }: AIAnalystSummaryP
         </h2>
         {model && <Badge tone="accent">{model}</Badge>}
       </div>
-      <p className="mt-2 text-sm leading-relaxed text-fg-secondary">{narrative}</p>
+      <p className="mt-2 text-sm leading-relaxed text-fg-secondary">{defangText(narrative)}</p>
     </Card>
   );
 }

@@ -65,6 +65,7 @@ def _to_case_detail(case: Case, latest_label: Label | None) -> CaseDetailRespons
         priority=case.priority,
         engine_tags=list(case.engine_tags or []),
         campaign_id=case.campaign_id,
+        detonation_points=int(case.detonation_points or 0),
     )
 
 

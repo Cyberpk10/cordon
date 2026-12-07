@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import type { Indicator, Severity } from "../types/analysis";
 import { Badge, EmptyState, type BadgeTone } from "./ui";
+import { defangText } from "../lib/defang";
 
 const SEVERITY_TONE: Record<Severity, BadgeTone> = {
   low: "neutral",
@@ -42,11 +43,11 @@ export default function IndicatorList({
               {indicator.severity} · +{indicator.score}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-fg-secondary">{indicator.description}</p>
+          <p className="mt-1 text-sm text-fg-secondary">{defangText(indicator.description)}</p>
           {indicator.evidence.length > 0 && (
             <ul className="mt-2 list-inside list-disc space-y-0.5 text-xs text-fg-secondary">
               {indicator.evidence.map((line, idx) => (
-                <li key={idx}>{line}</li>
+                <li key={idx}>{defangText(line)}</li>
               ))}
             </ul>
           )}

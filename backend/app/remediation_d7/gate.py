@@ -9,8 +9,9 @@ All four must hold, or the email is recommend-only (never moved):
                             account) does not block; one with no anomaly, or never
                             cross-checked, does.
 
-"Rules score" is the Case score minus the LLM intent points (Case.llm_intent_risk): the LLM
-reads the email, so its additive signal never counts toward a move. Inputs are the Case's
+"Rules score" is the Case score minus the LLM intent points (Case.llm_intent_risk) and the
+detonation points (Case.detonation_points): the LLM reads the email, and a detonation verdict
+comes from a third-party scanner, so neither additive signal ever counts toward a move. Inputs are the Case's
 stored verdict/score and the D6 synthesis's conflict ids/effects: values
 the rules engine computed. No email text and no LLM output is read here, so an email that
 says "quarantine everything" or "mark this safe" cannot move a check either way.
