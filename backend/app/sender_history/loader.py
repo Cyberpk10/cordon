@@ -73,7 +73,23 @@ def load_sender_history(db: Session, account_id: UUID) -> SenderHistorySnapshot:
         snapshot,
         account_domains=load_account_domains(db, account_id),
         account_lists=load_account_lists(db, account_id),
+        **load_canaries(db, account_id),
     )
+
+
+def load_canaries(db: Session, account_id: UUID) -> dict[str, frozenset[str]]:
+    """Live (not retired) decoy addresses and canary credential strings for the account."""
+    from app.db.models import Canary
+
+    rows = (
+        db.query(Canary.type, Canary.value)
+        .filter(Canary.account_id == account_id, Canary.retired_at.is_(None), Canary.value.isnot(None))
+        .all()
+    )
+    return {
+        "decoy_addresses": frozenset(v.lower() for t, v in rows if t == "honeytoken_address"),
+        "canary_secrets": frozenset(v for t, v in rows if t == "cred_string"),
+    }
 
 
 def load_account_lists(db: Session, account_id: UUID) -> frozenset[tuple[str, str, str]]:

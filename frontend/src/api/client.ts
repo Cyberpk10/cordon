@@ -1051,3 +1051,85 @@ export async function fetchDetonationScreenshot(path: string): Promise<string | 
   const blob = await response.blob();
   return blob.type === "image/png" ? URL.createObjectURL(blob) : null;
 }
+
+// ---- Deception layer (canaries + honeytokens) ----------------------------------------------
+
+export type CanaryType = "url" | "cred_string" | "honeytoken_address" | "decoy_doc";
+
+export interface CanaryTrip {
+  id: string;
+  at: string;
+  source: "http" | "email";
+  ip: string | null;
+  forwarded_for: string | null;
+  user_agent: string | null;
+  referer: string | null;
+  automated: boolean;
+  case_id: string | null;
+  detail: { from?: string; subject?: string };
+}
+
+export interface Canary {
+  id: string;
+  type: CanaryType;
+  type_label: string;
+  label: string;
+  planted_at: string | null;
+  created_at: string;
+  retired_at: string | null;
+  active: boolean;
+  trip_count: number;
+  last_trip_at: string | null;
+  tripped: boolean;
+  format: string | null;
+  filename: string | null;
+  /** Admins only: what to plant. Null for analysts. */
+  trip_url: string | null;
+  plant_value: string | null;
+  trips: CanaryTrip[];
+}
+
+export interface CanaryList {
+  canaries: Canary[];
+  suggested_decoy: string | null;
+}
+
+export interface MintCanaryInput {
+  type: CanaryType;
+  label: string;
+  planted_at?: string;
+  cred_format?: "aws" | "api_token";
+  address?: string;
+  doc_format?: "docx" | "html";
+  filename?: string;
+}
+
+export async function listCanaries(): Promise<CanaryList> {
+  return jsonOrThrow(await apiFetch("/api/deception/canaries"));
+}
+
+export async function mintCanary(input: MintCanaryInput): Promise<Canary> {
+  return jsonOrThrow(
+    await apiFetch("/api/deception/canaries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    })
+  );
+}
+
+export async function retireCanary(id: string): Promise<Canary> {
+  return jsonOrThrow(await apiFetch(`/api/deception/canaries/${id}`, { method: "DELETE" }));
+}
+
+/** Download a decoy document (fetched with auth, saved via a temporary object URL). */
+export async function downloadDecoyDocument(c: Canary): Promise<void> {
+  const response = await apiFetch(`/api/deception/canaries/${c.id}/document`);
+  if (!response.ok) throw new Error("Couldn't download the document.");
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = c.filename ?? "document";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -101,7 +101,8 @@ def contains_live_url(text: str) -> bool:
     return isinstance(text, str) and defang_text(text) != text
 
 
-RAW_URL_KEYS = frozenset({"interstitial_url", "screenshot_url", "report_url", "app_url"})
+# plant_value: a canary snippet Cordon generated (app.deception), which embeds its own trip URL.
+RAW_URL_KEYS = frozenset({"interstitial_url", "screenshot_url", "report_url", "app_url", "plant_value"})
 
 
 def _raw_key(key: str) -> bool:

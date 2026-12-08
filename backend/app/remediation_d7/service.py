@@ -33,6 +33,7 @@ from app.db.models import (
     RuleFeedback,
 )
 from app.remediation_d7 import directives as D
+from app.indicators.deception import HONEYTOKEN_RECIPIENT
 from app.remediation_d7.gate import GateResult, evaluate_gate
 
 FP_TAG = "false-positive-undo"
@@ -183,7 +184,9 @@ def rules_synthesis(db: Session, case: Case) -> dict | None:
 
 def gate_for_case(db: Session, case: Case, floor: int) -> GateResult:
     synthesis = rules_synthesis(db, case) if case.verdict == "malicious" else None
-    return evaluate_gate(verdict=case.verdict, rule_score=rule_score_of(case), synthesis=synthesis, floor=floor)
+    honeytoken = any(isinstance(i, dict) and i.get("id") == HONEYTOKEN_RECIPIENT for i in case.indicators or [])
+    return evaluate_gate(verdict=case.verdict, rule_score=rule_score_of(case), synthesis=synthesis, floor=floor,
+                         honeytoken=honeytoken)
 
 
 # ---- directives -------------------------------------------------------------------------------

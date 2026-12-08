@@ -17,6 +17,7 @@ from app.analysis.email_pipeline import PipelineResult, run_email_pipeline
 from app.auth.dependencies import get_current_user
 from app.core.config import settings
 from app.core.time import to_naive_utc
+from app.deception.service import after_case_saved as deception_after_case_saved
 from app.detonation.service import after_case_saved as detonation_after_case_saved
 from app.db.models import Case, User
 from app.db.session import get_db
@@ -117,6 +118,7 @@ def persist_case_and_build_response(
     maybe_auto_investigate(db, current_user.account_id, case=case)
     # Cached detonation results fold in now (additive only); scans run after commit.
     detonation_after_case_saved(db, case)
+    deception_after_case_saved(db, case, parsed)  # decoy address / canary credential: trip + alert
     db.commit()
     db.refresh(case)
 

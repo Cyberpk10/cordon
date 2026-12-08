@@ -1467,3 +1467,71 @@ class LinkToken(Base):
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ---- Deception layer: canaries + honeytokens (app.deception) -------------------------------
+
+
+class Canary(Base):
+    """A decoy only an attacker would touch. Cordon records interaction with its own token and
+    never contacts whoever tripped it. Retired, not deleted, so trip history stays.
+
+    type: url | cred_string | honeytoken_address | decoy_doc. `value` is the fake credential
+    string (cred_string) or the lowercased decoy address (honeytoken_address); it is Cordon-
+    generated or admin-supplied, never attacker data. `planted_at` is where the admin says it's
+    planted (free text)."""
+
+    __tablename__ = "canaries"
+    __table_args__ = (Index("ix_canaries_account_type", "account_id", "type"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    type: Mapped[str] = mapped_column(String, nullable=False)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    token: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    value: Mapped[str | None] = mapped_column(String, nullable=True)
+    planted_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_trip_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    trip_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Not "metadata": that name is reserved on declarative models.
+    meta: Mapped[dict | None] = mapped_column("metadata", _JSONVariant, nullable=True)
+
+
+class CanaryTrip(Base):
+    """One recorded interaction with a canary: an HTTP hit on its trip URL, or an analyzed email
+    that was addressed to a decoy / carried a canary credential. IP and user-agent are what the
+    client claimed; both can be spoofed."""
+
+    __tablename__ = "canary_trips"
+    __table_args__ = (Index("ix_canary_trips_canary_at", "canary_id", "at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    canary_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("canaries.id", ondelete="CASCADE"), nullable=False
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    source: Mapped[str] = mapped_column(String, nullable=False)  # http | email
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    forwarded_for: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
+    referer: Mapped[str | None] = mapped_column(String, nullable=True)
+    automated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    # Email trips: the sender and subject of the message that hit the decoy.
+    detail: Mapped[dict | None] = mapped_column(_JSONVariant, nullable=True)

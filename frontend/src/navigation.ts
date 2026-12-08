@@ -8,6 +8,7 @@ import {
   Radar,
   ScanSearch,
   Settings,
+  ShieldAlert,
   Siren,
   Sparkles,
   Target,
@@ -28,6 +29,7 @@ export const TAB_VALUES = [
   "copilot",
   "autonomy",
   "simulations",
+  "deception",
   "settings",
 ] as const;
 
@@ -70,6 +72,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { tab: "audit", label: "Audit & Reports", icon: FileCheck2, alsoActiveFor: ["reports"] },
       { tab: "copilot", label: "Copilot", icon: Sparkles },
       { tab: "simulations", label: "Simulations", icon: Target },
+      { tab: "deception", label: "Deception", icon: ShieldAlert },
     ],
   },
 ];
@@ -117,6 +120,10 @@ export const PAGE_META: Record<Tab, { title: string; subtitle: string }> = {
   simulations: {
     title: "Simulations",
     subtitle: "Phishing simulation campaigns and human-risk trends.",
+  },
+  deception: {
+    title: "Deception",
+    subtitle: "Canaries and decoy addresses that light up when an attacker touches them.",
   },
   settings: { title: "Settings", subtitle: "Email forwarding address and API keys." },
 };

@@ -131,6 +131,14 @@ def _test_database(monkeypatch, tmp_path, _test_engine):
     monkeypatch.setattr(detonation_service, "_sleep", lambda _s: None)
     detonation_budget.reset()
 
+    # Deception: alert email always dry-run unless a test opts in; delivery inline on the test DB.
+    from app.deception import service as deception_service
+
+    monkeypatch.setattr(settings, "mailgun_api_key", "")
+    monkeypatch.setattr(settings, "alert_sending_domain", "")
+    monkeypatch.setattr(deception_service, "RUN_IN_BACKGROUND", False)
+    monkeypatch.setattr(deception_service, "SESSION_FACTORY", TestingSessionLocal)
+
     yield
 
     app.dependency_overrides.pop(get_db, None)

@@ -15,6 +15,12 @@ comes from a third-party scanner, so neither additive signal ever counts toward 
 stored verdict/score and the D6 synthesis's conflict ids/effects: values
 the rules engine computed. No email text and no LLM output is read here, so an email that
 says "quarantine everything" or "mark this safe" cannot move a check either way.
+
+Honeytoken path: an email addressed to one of the account's decoy addresses
+(app.indicators.deception.HONEYTOKEN_RECIPIENT, an exact match against the account's own rows)
+passes on that single check instead of the four above. No real correspondent knows a decoy, so
+there is nothing for the floor or corroboration to protect. Every other D7 switch (enabled,
+halt, kill switch, mailbox allowlist, owner, calibration, hourly cap) still applies in service.py.
 """
 
 from __future__ import annotations
@@ -28,6 +34,7 @@ CHECK_LABELS = {
     "score_floor": "Score at or above the floor",
     "corroborated": "Independent agents corroborate (D6 C5)",
     "no_unresolved_c1": "No unresolved trusted-sender conflict (D6 C1)",
+    "honeytoken_recipient": "Sent to a Cordon decoy address",
 }
 
 
@@ -56,8 +63,16 @@ def c1_unresolved(conflict: dict) -> bool:
     return (conflict.get("effect") or {}).get("hypothesis") != "account_takeover"
 
 
-def evaluate_gate(*, verdict: str, rule_score: int, synthesis: dict | None, floor: int) -> GateResult:
+def evaluate_gate(*, verdict: str, rule_score: int, synthesis: dict | None, floor: int,
+                  honeytoken: bool = False) -> GateResult:
     score = int(rule_score)
+    if honeytoken:
+        ok = verdict == "malicious"
+        return GateResult(
+            passed=ok, checks={"honeytoken_recipient": ok},
+            reasons=[] if ok else [f"Verdict is {verdict}, not malicious."],
+            score=score, floor=int(floor),
+        )
     conflicts = list((synthesis or {}).get("conflicts") or [])
     by_id: dict[str, list[dict]] = {}
     for c in conflicts:

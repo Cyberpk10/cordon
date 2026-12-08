@@ -8,6 +8,7 @@ import EarlyWarningsView from "./components/early_warnings/EarlyWarningsView";
 import AutonomyView from "./components/autonomy/AutonomyView";
 import ControlMonitoringView from "./components/monitoring/ControlMonitoringView";
 import SimulationsView from "./components/simulations/SimulationsView";
+import DeceptionView from "./components/deception/DeceptionView";
 import SettingsView from "./components/settings/SettingsView";
 import { useAuth } from "./auth/AuthContext";
 import AegisLogo from "./components/AegisLogo";
@@ -115,6 +116,8 @@ function AnalyzerApp() {
       {tab === "monitoring" && <ControlMonitoringView />}
 
       {tab === "simulations" && <SimulationsView />}
+
+      {tab === "deception" && <DeceptionView />}
 
       {(tab === "audit" || tab === "reports") && <AuditReportsView tab={tab} onSelect={setTab} />}
 

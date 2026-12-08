@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 from app.core.defang import DefangedJSONResponse
 from app.api.routes.detonation import router as detonation_router
 from app.api.routes.interstitial import router as interstitial_router
+from app.api.routes.canary import router as canary_router
+from app.api.routes.deception import router as deception_router
 from app.api.routes.mailbox_remediation import app_router as mailbox_remediation_app_router
 from app.api.routes.mailbox_remediation import v1_router as mailbox_remediation_v1_router
 from app.api.routes.activity_log import router as activity_log_router
@@ -89,6 +91,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    """slowapi's default 429 names the limit; the public canary endpoint answers with a bare
+    429 instead, so it reveals nothing about itself."""
+    if request.url.path.startswith("/v1/canary/"):
+        return Response(status_code=429, headers={"Cache-Control": "no-store", "Retry-After": "60"})
+    return _rate_limit_exceeded_handler(request, exc)
+
+
 def create_app() -> FastAPI:
     """Factory, not just a module-level singleton, specifically so docs_url/redoc_url/
     openapi_url (computed from settings.environment below) can be exercised by tests under
@@ -120,7 +130,7 @@ def create_app() -> FastAPI:
     # see app.auth.rate_limit for why that's the right choice for the current single-instance
     # deployment.
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
     app.add_middleware(SlowAPIMiddleware)
 
     # Gated to production only — HTTPSRedirectMiddleware would otherwise break local
@@ -182,6 +192,8 @@ def create_app() -> FastAPI:
     app.include_router(mailbox_remediation_app_router)
     app.include_router(detonation_router)
     app.include_router(interstitial_router)
+    app.include_router(deception_router)
+    app.include_router(canary_router)
 
     @app.get("/health")
     async def health(db: Session = Depends(get_db)) -> dict[str, str]:

@@ -580,7 +580,10 @@ function cordonTick() {
       });
       if (!res.ok) return;  // retried next tick (not marked seen)
       cache.put(seenKey, '1', 21600);
-      if (res.body.directive && safeExecute_(apiKey, res.body.directive, labelId) === 'executed' &&
+      // A message sent to one of your Cordon decoy addresses (honeytoken) passes the gate on that
+      // check alone; the notice then says why. The move itself is the same signed directive.
+      var why = decoyHit_(res.body.gate) ? 'decoy' : null;
+      if (res.body.directive && safeExecute_(apiKey, res.body.directive, labelId, why) === 'executed' &&
           res.body.case_id) {
         quarantined.push({ caseId: res.body.case_id, id: id });
       }
@@ -754,9 +757,9 @@ function insertSweepNotice_(moved, kind) {
   }
 }
 
-function safeExecute_(apiKey, d, labelId) {
+function safeExecute_(apiKey, d, labelId, why) {
   try {
-    return executeDirective_(apiKey, d, labelId);
+    return executeDirective_(apiKey, d, labelId, why);
   } catch (err) {
     console.warn('Cordon directive refused: ' + ((err && err.message) || err));
     return 'refused';
@@ -764,7 +767,7 @@ function safeExecute_(apiKey, d, labelId) {
 }
 
 /** Executes exactly ONE directive for ONE message. Refuses anything else outright. */
-function executeDirective_(apiKey, d, labelId) {
+function executeDirective_(apiKey, d, labelId, why) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Expected exactly one directive.');
   ['query', 'q', 'ids', 'messages', 'gmail_message_ids'].forEach(function (k) {
     if (Object.prototype.hasOwnProperty.call(d, k)) throw new Error('Directives never carry a query or a list.');
@@ -800,7 +803,7 @@ function executeDirective_(apiKey, d, labelId) {
   }
   var res = d7Call_(apiKey, 'post', '/v1/remediation/directives/' + d.id + '/result',
     { directive: d, status: 'executed', detail: null });
-  if (d.kind === 'move' && res.ok && res.body.insert_notice) insertNotice_(meta);
+  if (d.kind === 'move' && res.ok && res.body.insert_notice) insertNotice_(meta, why);
   return 'executed';
 }
 
@@ -1011,16 +1014,30 @@ function readMessage_(id) {
 
 /** Optional notice email (Settings → Auto-quarantine → email notice). Inserted straight into
  * your own inbox with users.messages.insert (covered by gmail.modify), so no send scope. */
-function insertNotice_(meta) {
+/** True when Cordon's gate passed because the message was sent to one of your decoy addresses. */
+function decoyHit_(gate) {
+  var checks = (gate && gate.checks) || [];
+  for (var i = 0; i < checks.length; i++) {
+    if (checks[i] && checks[i].id === 'honeytoken_recipient' && checks[i].ok === true) return true;
+  }
+  return false;
+}
+
+function insertNotice_(meta, why) {
   try {
     var mailbox = mailbox_(false);
+    var reason = why === 'decoy'
+      ? 'It was sent to one of your Cordon decoy addresses, which no real correspondent knows: ' +
+        'treat it as an attacker who harvested that address.\r\n\r\n'
+      : '';
     // Sender and subject are attacker-controlled: defanged so Gmail can't auto-link them.
-    var body = 'Cordon moved a message out of your inbox into the "' + D7_LABEL + '" label.\r\n\r\n' +
+    var body = 'Cordon moved a message out of your inbox into the "' + D7_LABEL + '" label.\r\n\r\n' + reason +
       'From: ' + defang_(meta.fromAddr) + '\r\nSubject: ' + defang_(meta.subject) + '\r\n\r\n' +
       'Nothing was deleted. Not phishing? Open it in the "' + D7_LABEL + '" label and tap ' +
       '"Undo / Not phishing" in the Cordon panel, or use Undo in Cordon.\r\n';
     var rfc822 = 'From: Cordon <' + mailbox + '>\r\nTo: ' + mailbox + '\r\n' +
-      'Subject: Cordon quarantined a message\r\nX-Cordon-Notice: 1\r\n' +
+      'Subject: ' + (why === 'decoy' ? 'Cordon quarantined mail sent to a decoy address' : 'Cordon quarantined a message') +
+      '\r\nX-Cordon-Notice: 1\r\n' +
       'Content-Type: text/plain; charset=UTF-8\r\n\r\n' + body;
     Gmail.Users.Messages.insert({ raw: Utilities.base64EncodeWebSafe(rfc822, Utilities.Charset.UTF_8),
       labelIds: ['INBOX', 'UNREAD'] }, 'me');

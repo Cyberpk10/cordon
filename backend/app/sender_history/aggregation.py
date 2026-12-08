@@ -49,6 +49,10 @@ class SenderHistorySnapshot:
     # The account's in-Cordon watch/blocklist (D5, app.db.models.CordonListEntry): active
     # (list_name, kind, value) triples, read by app.indicators.account_lists.
     account_lists: frozenset[tuple[str, str, str]] = field(default_factory=frozenset)
+    # The account's live deception canaries (app.deception): lowercased decoy addresses and
+    # fake credential strings, read by app.indicators.deception.
+    decoy_addresses: frozenset[str] = field(default_factory=frozenset)
+    canary_secrets: frozenset[str] = field(default_factory=frozenset)
 
 
 def empty_sender_history() -> SenderHistorySnapshot:

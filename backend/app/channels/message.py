@@ -55,6 +55,10 @@ class Message:
     from_address: str | None = None
     reply_to_address: str | None = None
     to_addresses: list[str] = field(default_factory=list)
+    cc_addresses: list[str] = field(default_factory=list)
+    # Every Delivered-To / X-Original-To value (repeats kept: `headers` collapses them). Read
+    # only by the honeytoken rule (app.indicators.deception) to spot mail sent to a decoy.
+    delivery_addresses: list[str] = field(default_factory=list)
     subject: str | None = None
     date: str | None = None
     auth_results: AuthResults = field(default_factory=AuthResults)

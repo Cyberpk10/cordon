@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.indicators.deception import DECEPTION_IDS
 from app.indicators.detonation import DETONATION_IDS
 from app.models.schemas import Indicator, Verdict
 
@@ -46,12 +47,19 @@ LLM_INTENT_MAX_CONTRIBUTION_POINTS = 20
 # The D7 gate subtracts them (Case.detonation_points) so a third-party verdict never moves mail.
 DETONATION_MAX_CONTRIBUTION_POINTS = 35
 
+# Deception canaries (app.indicators.deception): mail to a decoy address, or carrying a canary
+# credential. An exact match against the account's own decoys, never a model judgment, and no
+# legitimate mail can trigger one, so it bypasses normal scoring: the score is the maximum.
+MAX_SEVERITY_IDS = DECEPTION_IDS
+
 
 def compute_score(
     indicators: list[Indicator],
     ml_probability: float | None = None,
     llm_intent_risk: float | None = None,
 ) -> int:
+    if any(indicator.id in MAX_SEVERITY_IDS for indicator in indicators):
+        return 100
     total = sum(indicator.score for indicator in indicators if indicator.id not in DETONATION_IDS)
     detonation = sum(max(0.0, indicator.score) for indicator in indicators if indicator.id in DETONATION_IDS)
     total += min(DETONATION_MAX_CONTRIBUTION_POINTS, detonation)

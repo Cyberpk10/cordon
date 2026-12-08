@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.deception.service import after_case_saved as deception_after_case_saved
 from app.detonation.service import after_case_saved as detonation_after_case_saved
 from app.analysis.email_pipeline import run_email_pipeline
 from app.auth.audit_log import log_event
@@ -197,6 +198,7 @@ async def receive_inbound_email(
     record_campaign_indicators(db, case)  # D7 clawback/retro-hunt; malicious only, never raises
     maybe_auto_investigate(db, account.id, case=case)
     detonation_after_case_saved(db, case)  # cached results now (additive only); scans after commit
+    deception_after_case_saved(db, case, result.parsed)  # decoy address / canary credential
 
     log_event(
         db,

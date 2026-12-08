@@ -208,6 +208,11 @@ def parse_eml(raw_bytes: bytes) -> ParsedEmail:
     _, reply_to_address = parseaddr(reply_to_raw)
 
     to_addresses = [addr for _, addr in getaddresses(msg.get_all("To", []) or []) if addr]
+    cc_addresses = [addr for _, addr in getaddresses(msg.get_all("Cc", []) or []) if addr]
+    delivery_addresses = [
+        addr for name in ("Delivered-To", "X-Original-To")
+        for _, addr in getaddresses([str(h) for h in (msg.get_all(name, []) or [])]) if addr
+    ]
 
     auth_result_headers = [str(h) for h in (msg.get_all("Authentication-Results", []) or [])]
     auth_results = parse_authentication_results(auth_result_headers)
@@ -234,6 +239,8 @@ def parse_eml(raw_bytes: bytes) -> ParsedEmail:
         from_address=from_address or None,
         reply_to_address=reply_to_address or None,
         to_addresses=to_addresses,
+        cc_addresses=cc_addresses,
+        delivery_addresses=delivery_addresses,
         subject=msg.get("Subject"),
         date=msg.get("Date"),
         auth_results=auth_results,

@@ -11,6 +11,7 @@ from app.indicators import (
     chat_context,
     combinations,
     credential_payment,
+    deception,
     domain_age_heuristic,
     hidden_instruction_payload,
     institutional_sender_mismatch,
@@ -49,6 +50,7 @@ _RULES: list[IndicatorRule] = [
     account_lists.evaluate,
     lure_theme.evaluate,
     institutional_sender_mismatch.evaluate,
+    deception.evaluate,
 ]
 
 

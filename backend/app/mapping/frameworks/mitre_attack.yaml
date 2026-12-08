@@ -71,6 +71,12 @@ controls:
   - id: T1534
     name: "Internal Spearphishing"
     url: "https://attack.mitre.org/techniques/T1534/"
+  - id: T1589.002
+    name: "Gather Victim Identity Information: Email Addresses"
+    url: "https://attack.mitre.org/techniques/T1589/002/"
+  - id: T1552.001
+    name: "Unsecured Credentials: Credentials In Files"
+    url: "https://attack.mitre.org/techniques/T1552/001/"
 mappings:
   SENDER_REPLYTO_MISMATCH: [T1656]
   DISPLAY_NAME_EMAIL_MISMATCH: [T1656]
@@ -165,6 +171,9 @@ mappings:
   SENDER_DOMAIN_KNOWN_BAD: [T1583.001]
   SENDER_IP_KNOWN_MALICIOUS: [T1071]
   EVENT_IP_KNOWN_MALICIOUS: [T1071]
+  # Deception canaries (app.indicators.deception): decoy address / canary credential.
+  HONEYTOKEN_RECIPIENT: [T1589.002, T1566]
+  CANARY_CREDENTIAL_SEEN: [T1552.001]
 
   # Hidden-instruction / AI-injection payload detection (app.indicators.
   # hidden_instruction_payload). No dedicated ATT&CK technique exists yet for "smuggling

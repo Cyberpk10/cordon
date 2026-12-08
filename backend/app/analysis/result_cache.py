@@ -59,3 +59,10 @@ def put(account_id: uuid.UUID, content_hash: str, result: PipelineResult, size_b
 def clear() -> None:
     with _lock:
         _entries.clear()
+
+
+def clear_account(account_id: uuid.UUID) -> None:
+    """Drop one account's cached results (e.g. a new decoy changes what its analysis finds)."""
+    with _lock:
+        for key in [k for k in _entries if k[0] == account_id]:
+            del _entries[key]

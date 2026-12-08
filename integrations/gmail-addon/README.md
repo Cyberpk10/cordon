@@ -241,6 +241,13 @@ runs. Each counts as a false positive against the rules that fired.
 "Last processed N minutes ago", and a red warning if nothing has been processed for over 2 hours
 (check the `cordonTick` trigger and that the backend is up).
 
+**Decoy addresses.** In Cordon's **Deception** tab, add a decoy address, e.g. a plus-address on
+your own mailbox (`you+billing123@gmail.com`), which Gmail delivers to your inbox with no setup.
+Never give it out. Mail to it becomes a maximum-severity case and, with auto-quarantine on, is
+moved on that check alone; every other switch above (enable, kill switch, allowlist, hourly cap)
+still applies, and Undo works as usual. The notice says it was sent to a decoy. Cordon decides
+this on the server; the add-on keeps no list of decoys.
+
 **Stopping it.** Disable it in Cordon, use the autonomy kill switch, or delete the trigger.
 
 ### CASA is required before any other account

@@ -309,6 +309,33 @@ Gmail only. No shadow mode: off until a one-shot calibration and an explicit ena
   `tests/integration/test_detonation_and_defang.py` (respx-faked providers). conftest pins the
   flags off and runs jobs inline (`service.RUN_IN_BACKGROUND = False`).
 
+**Deception layer** — `app/deception/`, `app/indicators/deception.py`,
+`app/api/routes/{deception,canary}.py`, `app/notify/alert_email.py`: decoys only an attacker
+would touch. Cordon only records interaction with its own tokens; nothing ever contacts or acts
+against the source of a trip.
+- `Canary` (type `url` | `cred_string` | `honeytoken_address` | `decoy_doc`; retired, never
+  deleted) and `CanaryTrip` (time, IP, raw X-Forwarded-For, UA, referer, `automated` for known
+  link previewers/scripts, or the case for email trips). `/api/deception/canaries` (mint/retire
+  admin-only; analysts see canaries and trips but not what to plant).
+- Public `GET/HEAD /v1/canary/{token}` answers every request with the same 42-byte GIF and
+  headers whether the token is live, retired, unknown or a honeytoken's; it records the trip,
+  notifies (≤1/min/canary) and emails admins after the response (≤1 per
+  `CANARY_ALERT_EMAIL_MINUTES`). Rate limit is a `shared_limit` (one bucket per IP across all
+  tokens; plain `limit()` buckets per path) with a bare 429 (`main._rate_limit_handler`).
+  Stored trips are capped per canary per hour; `trip_count` counts every hit.
+- Credential canaries are random strings (AKIA-shaped key + secret, or `sk_live_` token) in a
+  snippet whose `endpoint_url` is the trip URL; they authenticate nowhere. Using the fake AWS key
+  against AWS itself is invisible to Cordon (would need real IAM keys + CloudTrail).
+- `HONEYTOKEN_RECIPIENT` (To/Cc/Delivered-To/X-Original-To equals a live decoy) and
+  `CANARY_CREDENTIAL_SEEN` (credential string in subject/body) read decoys from
+  `SenderHistorySnapshot` (`load_canaries`) and force score 100 (`risk_engine.MAX_SEVERITY_IDS`).
+  `after_case_saved` records the trip and alerts. Decoy addresses equal to a user's email, the D7
+  mailbox or `D7_ALLOWED_MAILBOXES` are refused (they would flag every message).
+- D7: `evaluate_gate(honeytoken=True)` passes on the single `honeytoken_recipient` check instead of
+  floor/C5/C1; every service-side switch still applies. Code.gs only words its notice differently.
+- `plant_value` is in `defang.RAW_URL_KEYS` (Cordon-generated snippet embedding the trip URL).
+- Tests: `tests/unit/test_deception.py`, `tests/integration/test_deception_api.py`.
+
 **M6 autonomy (legacy)** — `actions.py`, `policy.py`, `executor.py`, `connector_factory.py`,
 `graph_connector.py`: the earlier mailbox/identity action catalog and the real Microsoft Graph
 connector. D5 retired its automatic path (the playbook fetch no longer evaluates or executes

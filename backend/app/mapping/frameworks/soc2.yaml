@@ -123,6 +123,9 @@ mappings:
   SENDER_DOMAIN_KNOWN_BAD: [CC6.6, CC7.2]
   SENDER_IP_KNOWN_MALICIOUS: [CC6.1, CC7.2]
   EVENT_IP_KNOWN_MALICIOUS: [CC6.1, CC7.2]
+  # Deception canaries (app.indicators.deception): decoy address / canary credential.
+  HONEYTOKEN_RECIPIENT: [CC6.1, CC7.2]
+  CANARY_CREDENTIAL_SEEN: [CC6.1, CC7.2]
 
   # M6 Stage 1 — autonomous response (graduated autonomy). Response/containment actions.
   QUARANTINE_EMAIL: [CC7.4]

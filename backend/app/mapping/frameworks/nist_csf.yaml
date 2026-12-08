@@ -121,6 +121,9 @@ mappings:
   SENDER_DOMAIN_KNOWN_BAD: [DE.CM-01, ID.RA-05]
   SENDER_IP_KNOWN_MALICIOUS: [DE.CM-01, DE.AE-02]
   EVENT_IP_KNOWN_MALICIOUS: [DE.CM-01, DE.AE-02]
+  # Deception canaries (app.indicators.deception): decoy address / canary credential.
+  HONEYTOKEN_RECIPIENT: [DE.CM-01, DE.AE-02]
+  CANARY_CREDENTIAL_SEEN: [DE.CM-01, DE.AE-02]
 
   # M6 Stage 1 — autonomous response (graduated autonomy). Response/containment actions,
   # not detections — mapped by action type, same map_indicators mechanism.

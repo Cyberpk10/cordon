@@ -870,5 +870,29 @@ class Settings:
         default_factory=lambda: os.environ.get("DETONATION_STORAGE_DIR", "./data/detonation")
     )
 
+    # Deception layer (app.deception): canaries (trip URLs, fake credentials, decoy documents)
+    # and honeytoken addresses. Cordon only records interaction with its own tokens; it never
+    # contacts or acts against whoever tripped one. The public trip endpoint GET /v1/canary/{token}
+    # answers every request identically (a 1x1 GIF), is rate-limited per IP, and stores at most
+    # CANARY_MAX_TRIPS_PER_HOUR trips per canary (trip_count still counts every hit).
+    canary_trip_rate_limit: str = field(default_factory=lambda: os.environ.get("CANARY_TRIP_RATE_LIMIT", "30/minute"))
+    canary_max_trips_per_hour: int = field(
+        default_factory=lambda: int(os.environ.get("CANARY_MAX_TRIPS_PER_HOUR", "100"))
+    )
+    # At most one alert email per canary per this many minutes (every trip is still recorded).
+    canary_alert_email_minutes: int = field(
+        default_factory=lambda: int(os.environ.get("CANARY_ALERT_EMAIL_MINUTES", "15"))
+    )
+    # Alert email goes to the account's active admins via Mailgun, from alerts@<this domain>
+    # (default: SIMULATION_SENDING_DOMAIN). Unset (or no MAILGUN_API_KEY) → logged, not sent.
+    alert_sending_domain: str = field(
+        default_factory=lambda: os.environ.get("ALERT_SENDING_DOMAIN", "")
+        or os.environ.get("SIMULATION_SENDING_DOMAIN", "")
+    )
+    # Where alert emails point people (the web app).
+    app_base_url: str = field(
+        default_factory=lambda: os.environ.get("APP_BASE_URL", "https://app.cordoncybersec.us").rstrip("/")
+    )
+
 
 settings = Settings()
