@@ -336,6 +336,30 @@ against the source of a trip.
 - `plant_value` is in `defang.RAW_URL_KEYS` (Cordon-generated snippet embedding the trip URL).
 - Tests: `tests/unit/test_deception.py`, `tests/integration/test_deception_api.py`.
 
+**Takedown reporting** — `app/takedown/`, `app/api/routes/takedown.py`: reports confirmed phishing
+URLs to abuse desks. Reporting only: nothing resolves, fetches or contacts the reported site (RDAP
+goes to the registry/registrar). Never writes Case scoring fields; D7 and `risk_engine` never
+import it (a test greps for this).
+- Trigger (`maybe_queue`, end of `maybe_auto_investigate`): verdict malicious, rules score
+  (minus LLM and detonation points) in the malicious band, D4 confidence ≥ the account threshold
+  (`TakedownPolicy`, default high). Queues one `TakedownReport` per candidate URL (≤3; shared
+  hosts, own/free-mail domains excluded) with `not_before = now + TAKEDOWN_HOLD_MINUTES`.
+- `sweeper.py` (lifespan task, 60 s) → `process_due`: re-checks kill switches (global, account,
+  D5), confirmation, analyst label, undone D7 move; then each URL needs a basis
+  (`eligibility.basis_for`: exact-URL detonation malicious, exact-URL threat-intel hit, or a
+  `LOOKALIKE_*` domain), else skipped. Registrar abuse only for look-alike or recently registered
+  domains (RDAP `registered_at`); RDAP 404 → not registered → skipped.
+- Reporters: PhishTank (its per-account reporting address; no submission API exists), Google
+  Web Risk Submission API (service account; access granted by Google), APWG and registrar abuse
+  by Mailgun. `targets` JSON holds each reporter's status and the exact payload.
+- Dry run by default (records intent for every reporter, even unconfigured ones; RDAP lookups
+  still run); dry-run records never count against live dedup. Cooldown per URL (and per domain
+  for registrars) across accounts; per-domain/day and per-reporter/hour caps defer.
+- Evidence redacts every recipient/account address (incl. inside Received) and never includes
+  the body or attachments (`evidence.py`).
+- Tests: `tests/unit/test_takedown.py`, `tests/integration/test_takedown_api.py` (conftest pins
+  dry run, hold 0, no reporter configured, sweeper off).
+
 **M6 autonomy (legacy)** — `actions.py`, `policy.py`, `executor.py`, `connector_factory.py`,
 `graph_connector.py`: the earlier mailbox/identity action catalog and the real Microsoft Graph
 connector. D5 retired its automatic path (the playbook fetch no longer evaluates or executes

@@ -259,6 +259,11 @@ def maybe_auto_investigate(
             from app.orchestration.orchestrator import maybe_orchestrate
 
             maybe_orchestrate(db, case, use_llm=False)
+            # Takedown reporting: queues (never sends) reports for a confirmed, high-confidence
+            # malicious case; the sweeper sends after the hold window. Never raises.
+            from app.takedown.service import maybe_queue
+
+            maybe_queue(db, case)
     if investigation is None:
         return None
     if settings.enable_llm_reasoning:

@@ -1535,3 +1535,62 @@ class CanaryTrip(Base):
     )
     # Email trips: the sender and subject of the message that hit the decoy.
     detail: Mapped[dict | None] = mapped_column(_JSONVariant, nullable=True)
+
+
+class TakedownPolicy(Base):
+    """Per-account takedown-reporting settings (app.takedown). `reporters` maps phishtank |
+    google_webrisk | apwg | registrar → bool; a reporter still needs its environment flag and key,
+    and nothing is sent while TAKEDOWN_DRY_RUN is on."""
+
+    __tablename__ = "takedown_policies"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true())
+    confidence_threshold: Mapped[str] = mapped_column(String, nullable=False, default="high", server_default="high")
+    reporters: Mapped[dict] = mapped_column(_JSONVariant, nullable=False, default=dict)
+    updated_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class TakedownReport(Base):
+    """One phishing URL from one confirmed case, and what happened at each reporter.
+
+    `targets` maps reporter → {status, mode, reason, recipient, submitted_at, response, payload}
+    where status is queued | deferred | dry_run | sent | skipped | halted | error | cancelled and
+    payload is exactly what was (or, in dry run, would have been) sent. Never read by scoring or
+    D7. `status` is the rollup: queued | deferred | done | halted | cancelled | expired."""
+
+    __tablename__ = "takedown_reports"
+    __table_args__ = (
+        Index("ix_takedown_reports_indicator", "indicator"),
+        Index("ix_takedown_reports_domain", "domain"),
+        Index("ix_takedown_reports_account_case", "account_id", "case_id"),
+        Index("ix_takedown_reports_status_due", "status", "not_before"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("cases.id", ondelete="SET NULL"), nullable=True
+    )
+    indicator: Mapped[str] = mapped_column(String, nullable=False)
+    indicator_kind: Mapped[str] = mapped_column(String, nullable=False, default="url", server_default="url")
+    domain: Mapped[str | None] = mapped_column(String, nullable=True)
+    basis: Mapped[list] = mapped_column(_JSONVariant, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="queued")
+    targets: Mapped[dict] = mapped_column(_JSONVariant, nullable=False, default=dict)
+    evidence_ref: Mapped[dict | None] = mapped_column(_JSONVariant, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    not_before: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by: Mapped[str | None] = mapped_column(String, nullable=True)

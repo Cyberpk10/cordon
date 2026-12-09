@@ -1052,6 +1052,108 @@ export async function fetchDetonationScreenshot(path: string): Promise<string | 
   return blob.type === "image/png" ? URL.createObjectURL(blob) : null;
 }
 
+// ---- Takedown reporting (app/takedown) --------------------------------------------------------
+
+export type TakedownReporter = "phishtank" | "google_webrisk" | "apwg" | "registrar";
+export type TakedownMode = "account_off" | "dry_run" | "live" | "off" | "no_key";
+
+export interface TakedownReporterStatus {
+  label: string;
+  /** Backend readiness: off (flag off) | no_key | ready. */
+  env: "off" | "no_key" | "ready";
+  account_enabled: boolean;
+  mode: TakedownMode;
+  env_flag: string;
+  needs: string;
+}
+
+export interface TakedownPolicy {
+  enabled: boolean;
+  confidence_threshold: "high" | "medium";
+  reporters: Record<TakedownReporter, TakedownReporterStatus>;
+  dry_run: boolean;
+  globally_enabled: boolean;
+  kill_switch: boolean;
+  hold_minutes: number;
+  cooldown_days: number;
+  updated_by: string | null;
+  updated_at: string | null;
+  controls: string[];
+}
+
+export type TakedownTargetStatus =
+  | "queued"
+  | "deferred"
+  | "dry_run"
+  | "sent"
+  | "skipped"
+  | "halted"
+  | "error"
+  | "cancelled"
+  | "expired";
+
+export interface TakedownTarget {
+  reporter: TakedownReporter;
+  label: string;
+  status: TakedownTargetStatus;
+  mode?: "dry_run" | "live";
+  reason?: string | null;
+  recipient?: string;
+  submitted_at?: string | null;
+  response?: string | null;
+  registrar?: string | null;
+  payload?:
+    | { kind: "email"; to: string; from: string; reply_to: string; subject: string; text: string }
+    | { kind: "api"; endpoint: string; body: unknown };
+}
+
+export interface TakedownReport {
+  id: string;
+  case_id: string | null;
+  /** Defanged by the backend. */
+  indicator: string;
+  domain: string | null;
+  basis: { id: string; label: string }[];
+  status: "queued" | "deferred" | "done" | "halted" | "cancelled" | "expired";
+  targets: TakedownTarget[];
+  created_at: string | null;
+  not_before: string | null;
+  processed_at: string | null;
+  submitted_at: string | null;
+  cancelled_by: string | null;
+  controls: string[];
+}
+
+export async function getTakedownPolicy(): Promise<TakedownPolicy> {
+  return jsonOrThrow(await apiFetch("/api/takedown/policy"));
+}
+
+export async function updateTakedownPolicy(body: {
+  enabled?: boolean;
+  confidence_threshold?: "high" | "medium";
+  reporters?: Partial<Record<TakedownReporter, boolean>>;
+}): Promise<TakedownPolicy> {
+  return jsonOrThrow(
+    await apiFetch("/api/takedown/policy", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  );
+}
+
+export async function listTakedownReports(limit = 50): Promise<{ reports: TakedownReport[] }> {
+  return jsonOrThrow(await apiFetch(`/api/takedown/reports?limit=${limit}`));
+}
+
+export async function getCaseTakedown(caseId: string): Promise<{ reports: TakedownReport[]; policy: TakedownPolicy }> {
+  return jsonOrThrow(await apiFetch(`/api/cases/${caseId}/takedown`));
+}
+
+export async function cancelTakedownReport(id: string): Promise<TakedownReport> {
+  return jsonOrThrow(await apiFetch(`/api/takedown/reports/${id}/cancel`, { method: "POST" }));
+}
+
 // ---- Deception layer (canaries + honeytokens) ----------------------------------------------
 
 export type CanaryType = "url" | "cred_string" | "honeytoken_address" | "decoy_doc";

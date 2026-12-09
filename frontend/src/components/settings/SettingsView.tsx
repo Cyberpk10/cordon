@@ -2,6 +2,7 @@ import { useAuth } from "../../auth/AuthContext";
 import ApiKeysCard from "./ApiKeysCard";
 import AutoQuarantinePanel from "./AutoQuarantinePanel";
 import ForwardingAddressCard from "./ForwardingAddressCard";
+import TakedownSettingsCard from "../takedown/TakedownSettingsCard";
 
 export default function SettingsView() {
   const { user } = useAuth();
@@ -13,6 +14,7 @@ export default function SettingsView() {
       <ForwardingAddressCard forwardingAddress={user.forwarding_address} />
       <ApiKeysCard />
       <AutoQuarantinePanel />
+      <TakedownSettingsCard />
     </div>
   );
 }

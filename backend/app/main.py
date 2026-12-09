@@ -48,6 +48,7 @@ from app.api.routes.risk import router as risk_router
 from app.api.routes.simulation import router as simulation_router
 from app.api.routes.llm_health import router as llm_health_router
 from app.api.routes.notifications import router as notifications_router
+from app.api.routes.takedown import router as takedown_router
 from app.api.routes.threat_level import router as threat_level_router
 from app.api.routes.v1 import router as v1_router
 from app.api.routes.vendor_domains import router as vendor_domains_router
@@ -88,7 +89,13 @@ async def lifespan(app: FastAPI):
             db.commit()
     except Exception:  # noqa: BLE001
         logger.exception("Purging detonation screenshots failed; continuing startup")
+    # Takedown reporting sweeper (app.takedown): sends due reports after their hold window.
+    from app.takedown import sweeper as takedown_sweeper
+
+    sweep_task = takedown_sweeper.start()
     yield
+    if sweep_task is not None:
+        sweep_task.cancel()
 
 
 def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
@@ -171,6 +178,7 @@ def create_app() -> FastAPI:
     app.include_router(copilot_router)
     app.include_router(risk_router)
     app.include_router(reports_router)
+    app.include_router(takedown_router)
     app.include_router(events_router)
     app.include_router(incidents_router)
     app.include_router(remediation_incidents_router)

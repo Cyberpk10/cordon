@@ -139,6 +139,22 @@ def _test_database(monkeypatch, tmp_path, _test_engine):
     monkeypatch.setattr(deception_service, "RUN_IN_BACKGROUND", False)
     monkeypatch.setattr(deception_service, "SESSION_FACTORY", TestingSessionLocal)
 
+    # Takedown: no sweeper thread; dry run, no reporter configured, no hold; caches cleared.
+    from app.takedown import rdap as takedown_rdap
+    from app.takedown import sweeper as takedown_sweeper
+    from app.takedown.reporters import webrisk as takedown_webrisk
+
+    monkeypatch.setattr(takedown_sweeper, "RUN_SWEEPER", False)
+    for flag, value in (("takedown_enabled", True), ("takedown_dry_run", True), ("takedown_kill_switch", False),
+                        ("takedown_enable_phishtank", False), ("takedown_enable_google_webrisk", False),
+                        ("takedown_enable_apwg", False), ("takedown_enable_registrar", False),
+                        ("phishtank_report_address", ""), ("google_webrisk_project_id", ""),
+                        ("google_webrisk_credentials_json", ""), ("takedown_from_address", ""),
+                        ("takedown_reply_to", ""), ("takedown_hold_minutes", 0)):
+        monkeypatch.setattr(settings, flag, value)
+    takedown_rdap.reset()
+    takedown_webrisk.reset()
+
     yield
 
     app.dependency_overrides.pop(get_db, None)

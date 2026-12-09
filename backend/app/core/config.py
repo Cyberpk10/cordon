@@ -894,5 +894,58 @@ class Settings:
         default_factory=lambda: os.environ.get("APP_BASE_URL", "https://app.cordoncybersec.us").rstrip("/")
     )
 
+    # Takedown reporting (app.takedown): when a case is confirmed malicious at high confidence,
+    # report its phishing URLs to the bodies that take them down. Reporting only: Cordon never
+    # scans, probes or contacts attacker infrastructure (RDAP lookups go to the registry and
+    # registrar). DRY RUN BY DEFAULT: every report records exactly what would be sent and nothing
+    # leaves Cordon until TAKEDOWN_DRY_RUN=false AND the reporter's own flag and key are set.
+    # A false abuse report against a legitimate domain is expensive to walk back: keep dry-run on
+    # until the log shows only genuine phish, then enable PhishTank/Web Risk before registrar mail.
+    takedown_enabled: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_ENABLED", True))
+    takedown_dry_run: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_DRY_RUN", True))
+    # Global kill switch: nothing is queued or sent while on.
+    takedown_kill_switch: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_KILL_SWITCH", False))
+    takedown_enable_phishtank: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_ENABLE_PHISHTANK", False))
+    takedown_enable_google_webrisk: bool = field(
+        default_factory=lambda: _env_bool("TAKEDOWN_ENABLE_GOOGLE_WEBRISK", False)
+    )
+    takedown_enable_apwg: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_ENABLE_APWG", False))
+    takedown_enable_registrar: bool = field(default_factory=lambda: _env_bool("TAKEDOWN_ENABLE_REGISTRAR", False))
+    # PhishTank has no submission API; each PhishTank account has a personal phish-reporting
+    # address (My Account page) that accepts reports by email.
+    phishtank_report_address: str = field(default_factory=lambda: os.environ.get("PHISHTANK_REPORT_ADDRESS", ""))
+    # Google Web Risk Submission API (access is granted by Google; there is no open Safe Browsing
+    # report API). A service account's JSON key, inline.
+    google_webrisk_project_id: str = field(default_factory=lambda: os.environ.get("GOOGLE_WEBRISK_PROJECT_ID", ""))
+    google_webrisk_credentials_json: str = field(
+        default_factory=lambda: os.environ.get("GOOGLE_WEBRISK_CREDENTIALS_JSON", "")
+    )
+    takedown_apwg_address: str = field(
+        default_factory=lambda: os.environ.get("TAKEDOWN_APWG_ADDRESS", "reportphishing@apwg.org")
+    )
+    # Email reports (APWG, PhishTank, registrar) are sent via Mailgun from this address, with
+    # replies to TAKEDOWN_REPLY_TO. Both required for the email reporters; the sending domain
+    # must be one Cordon has in Mailgun.
+    takedown_from_address: str = field(default_factory=lambda: os.environ.get("TAKEDOWN_FROM_ADDRESS", ""))
+    takedown_reply_to: str = field(default_factory=lambda: os.environ.get("TAKEDOWN_REPLY_TO", ""))
+    # Reports wait this long before sending: detonation can finish and an admin can cancel.
+    takedown_hold_minutes: int = field(default_factory=lambda: int(os.environ.get("TAKEDOWN_HOLD_MINUTES", "30")))
+    takedown_cooldown_days: int = field(default_factory=lambda: int(os.environ.get("TAKEDOWN_COOLDOWN_DAYS", "7")))
+    takedown_max_per_domain_per_day: int = field(
+        default_factory=lambda: int(os.environ.get("TAKEDOWN_MAX_PER_DOMAIN_PER_DAY", "3"))
+    )
+    takedown_max_per_reporter_per_hour: int = field(
+        default_factory=lambda: int(os.environ.get("TAKEDOWN_MAX_PER_REPORTER_PER_HOUR", "10"))
+    )
+    takedown_max_urls_per_case: int = field(
+        default_factory=lambda: int(os.environ.get("TAKEDOWN_MAX_URLS_PER_CASE", "3"))
+    )
+    # Registrar abuse only for look-alike domains or domains registered within this many days
+    # (an older domain is more likely a compromised legitimate site).
+    takedown_registrar_max_domain_age_days: int = field(
+        default_factory=lambda: int(os.environ.get("TAKEDOWN_REGISTRAR_MAX_DOMAIN_AGE_DAYS", "90"))
+    )
+    rdap_timeout_seconds: float = field(default_factory=lambda: float(os.environ.get("RDAP_TIMEOUT_SECONDS", "10")))
+
 
 settings = Settings()
