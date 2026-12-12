@@ -4,6 +4,7 @@
 // the rest are plain hash anchors, as they always were.
 export const NAV_LINKS = [
   { label: "Platform", href: "/#platform" },
+  { label: "Capabilities", href: "/capabilities", route: true },
   { label: "Try It", href: "/#playground" },
   { label: "Why Cordon", href: "/#why-aegis" },
   { label: "Security", href: "/security", route: true },
