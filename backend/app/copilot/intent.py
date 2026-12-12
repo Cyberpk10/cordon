@@ -8,9 +8,10 @@ None for — it broadens coverage when available, it is never required for the b
 Output goes through the exact same app.copilot.templates.execute_template whitelist +
 extra="forbid" validation as an LLM selection; this module adds no new query surface.
 
-`describe_result` turns an already-executed template's result into a plain-language
-answer using only the figures in that result — the fallback whenever LLM narration is
-unavailable or fails, so an answer never depends on the LLM either.
+`describe_result` (re-exported from app.copilot.format) turns an already-executed
+template's result into an analyst-style answer using only the figures in that result —
+the fallback whenever LLM narration is unavailable, fails, or fails its grounding check,
+so an answer never depends on the LLM either.
 
 Deliberately conservative: anything ambiguous (two frameworks, two addresses, no clear
 intent) returns None rather than guessing. Pure — no DB, no network — so it is directly
@@ -21,6 +22,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta
+
+from app.copilot.format import describe_result  # noqa: F401 - re-exported
 
 # The copilot UI's suggested questions (frontend/src/components/copilot/CopilotView.tsx's
 # empty state) — tests/integration/test_copilot_endpoint.py asserts each one returns a
@@ -142,71 +145,3 @@ def match_question(question: str, now: datetime) -> tuple[str, dict] | None:
         return "verdict_counts", dates
 
     return None
-
-
-def _period(result: dict) -> str:
-    date_from, date_to = result.get("date_from"), result.get("date_to")
-    if date_from and date_to:
-        return f" between {date_from[:10]} and {date_to[:10]}"
-    if date_from:
-        return f" since {date_from[:10]}"
-    if date_to:
-        return f" up to {date_to[:10]}"
-    return ""
-
-
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
-
-
-def describe_result(template_name: str, result: dict) -> str:
-    """A plain-language answer built only from `result`'s own figures."""
-    period = _period(result)
-
-    if template_name == "verdict_counts":
-        counts = result.get("counts", {})
-        total = result.get("total", 0)
-        if not total:
-            return f"No emails were analyzed{period or ' yet'}."
-        return (
-            f"Cordon analyzed {_plural(total, 'email')}{period}: "
-            f"{counts.get('malicious', 0)} malicious, {counts.get('suspicious', 0)} "
-            f"suspicious, and {counts.get('safe', 0)} safe."
-        )
-
-    if template_name == "framework_coverage":
-        if result.get("error"):
-            return f"Coverage for {result.get('framework', 'that framework')} isn't available: {result['error']}"
-        return (
-            f"{result['framework_name']}: {result['operating_controls']} of "
-            f"{result['total_controls']} mapped controls ({result['coverage_pct']:g}%) have at "
-            f"least one supporting detection{period}."
-        )
-
-    if template_name == "target_lookup":
-        recipient = result.get("recipient")
-        hits = result.get("hit_count", 0)
-        if not hits:
-            return f"{recipient} has not been targeted by any suspicious or malicious email{period}."
-        answer = f"{recipient} was targeted by {_plural(hits, 'suspicious or malicious email')}{period}."
-        if result.get("top_indicator_title"):
-            answer += f" Most common indicator: {result['top_indicator_title']}."
-        if result.get("flagged_for_training"):
-            answer += " They are flagged for micro-training."
-        return answer
-
-    if template_name == "top_indicators":
-        top = result.get("top_indicators", [])
-        if not top:
-            return f"No indicators were triggered{period}."
-        listed = "; ".join(f"{item['title']} ({item['count']})" for item in top)
-        return f"Most frequently triggered indicators{period}: {listed}."
-
-    if template_name == "indicator_case_count":
-        count = result.get("count", 0)
-        return f"{_plural(count, 'case')} triggered {result.get('indicator_id')}{period}."
-
-    if template_name == "unsupported_question":
-        return f"That can't be answered from Cordon's data: {result.get('reason', '')}".strip()
-
-    return "Here are the figures retrieved for your question."

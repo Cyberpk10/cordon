@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CopilotQueryResponse } from "../../types/analysis";
 import { Button, ErrorState } from "../ui";
+import CopilotNarrative from "./CopilotNarrative";
 
 interface CopilotMessageProps {
   question: string;
@@ -22,7 +23,7 @@ export default function CopilotMessage({ question, response, error }: CopilotMes
         {!error && !response && <p className="text-sm text-fg-secondary">Thinking…</p>}
         {response && (
           <>
-            <p className="text-sm text-fg">{response.narrative}</p>
+            <CopilotNarrative text={response.narrative} />
             <Button variant="link" className="mt-2" onClick={() => setShowData((value) => !value)}>
               {showData ? "Hide data" : "Show data"}
             </Button>

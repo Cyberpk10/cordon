@@ -24,6 +24,7 @@ from datetime import datetime
 
 import anthropic
 
+from app.copilot.format import Period, narrative_problem
 from app.copilot.templates import TEMPLATE_REGISTRY
 
 logger = logging.getLogger(__name__)
@@ -38,17 +39,34 @@ SELECTION_SYSTEM_PROMPT = (
 )
 
 NARRATION_SYSTEM_PROMPT = (
-    "You are a defensive SOC analyst assistant. You will be given the user's original "
-    "question and a JSON object of figures already retrieved from Cordon's database. Answer "
-    "the question using ONLY the numbers/fields present in that JSON. Never invent, "
-    "estimate, or add any figure that is not present in the JSON. If the JSON does not "
-    "contain enough information to answer the question, say so plainly instead of guessing. "
-    "Be concise."
+    "You are a security analyst writing a short summary for Cordon, a defensive "
+    "email-security platform. You are given the user's question, the period the figures "
+    "cover (already written in plain English), and a JSON object of figures retrieved from "
+    "Cordon's database.\n\n"
+    "Grounding:\n"
+    "- Use ONLY the figures in the JSON. Never invent, estimate, round, or compute a new "
+    "figure (no percentages, differences, or averages unless the JSON already contains them).\n"
+    "- If the JSON does not answer the question, say so plainly in one sentence.\n\n"
+    "Structure:\n"
+    "- Open with one plain-English sentence that states the finding and the period, using "
+    "the period wording exactly as given. When there is a total, state it and what it is out "
+    "of, e.g. \"Over the past 30 days (Nov 12 \u2013 Dec 12, 2026), Cordon analyzed 2 "
+    "messages: 1 malicious, 0 suspicious, and 1 clean.\"\n"
+    "- If there are more figures than fit naturally in that sentence, follow it with either "
+    "a compact markdown pipe table (header row, separator row, one row per item) or a few "
+    "\"Label: value\" lines. Never a dash or bullet list, never headings.\n\n"
+    "Tone:\n"
+    "- Concise, declarative, factual. No emojis, no exclamation marks, no hype, no filler "
+    "such as \"Based on the available data\" or \"Here is\".\n"
+    "- The figures are totals for one period, not a time series: never describe a trend, "
+    "increase, decrease, or pattern over time, and do not read meaning into small numbers. "
+    "State the figures.\n"
+    "- Call the \"safe\" verdict \"clean\"."
 )
 
 _REQUEST_TIMEOUT_SECONDS = 8.0
 _SELECTION_MAX_TOKENS = 300
-_NARRATION_MAX_TOKENS = 300
+_NARRATION_MAX_TOKENS = 400
 _MAX_QUESTION_CHARS = 500
 
 
@@ -123,7 +141,7 @@ def select_template(
         return None
 
 
-def _build_narration_user_content(question: str, template_name: str, result: dict) -> str:
+def _build_narration_user_content(question: str, template_name: str, result: dict, period: Period) -> str:
     question_excerpt = question[:_MAX_QUESTION_CHARS]
     result_json = json.dumps(result, default=str)
     return (
@@ -131,7 +149,8 @@ def _build_narration_user_content(question: str, template_name: str, result: dic
         "<user_question>\n"
         f"{question_excerpt}\n"
         "</user_question>\n\n"
-        f"Query used: {template_name}\n\n"
+        f"Query used: {template_name}\n"
+        f"Period covered (use this wording): {period.phrase or 'all recorded activity (no date range)'}\n\n"
         "Retrieved figures (the ONLY data you may reference in your answer):\n"
         "<retrieved_data>\n"
         f"{result_json}\n"
@@ -153,13 +172,23 @@ def _call_anthropic_for_narration(
     return "".join(block.text for block in response.content if block.type == "text")
 
 
-def narrate(question: str, template_name: str, result: dict, *, model: str, api_key: str) -> str | None:
-    """Returns the narrative or None on any failure. Never raises."""
-    user_content = _build_narration_user_content(question, template_name, result)
+def narrate(
+    question: str, template_name: str, result: dict, *, period: Period, model: str, api_key: str
+) -> str | None:
+    """Returns the narrative, or None on any failure or if it fails the grounding check
+    (a figure not in the data, an emoji, a filler opener) — the caller then shows the
+    deterministic answer instead. Never raises."""
+    user_content = _build_narration_user_content(question, template_name, result, period)
     try:
         narrative = _call_anthropic_for_narration(model=model, api_key=api_key, user_content=user_content)
     except Exception as exc:  # noqa: BLE001 - any failure degrades gracefully, never propagates
         logger.warning("copilot narration failed: %s", type(exc).__name__)
         return None
     narrative = narrative.strip()
-    return narrative or None
+    if not narrative:
+        return None
+    problem = narrative_problem(narrative, result, period)
+    if problem:
+        logger.warning("copilot narration discarded: %s", problem.split(":")[0])
+        return None
+    return narrative

@@ -8,7 +8,7 @@ configured, the LLM router (app.copilot.llm.select_template, a forced tool-use c
 Either way the (template, params) pair is re-validated against the whitelist before
 anything executes (app.copilot.templates.execute_template) — the LLM never generates or
 influences an actual database query. Narration is the LLM's tool-free second call when
-available, else app.copilot.intent.describe_result's template-filled answer from the same
+available (and it passes app.copilot.format.narrative_problem), else describe_result's answer from the same
 figures — see app/copilot/llm.py for the full security rationale. Requires auth;
 every template executes scoped to the authenticated user's own account_id (M8 Stage 2) —
 see app.copilot.templates.execute_template's account_id parameter.
@@ -24,7 +24,8 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
-from app.copilot.intent import describe_result, match_question
+from app.copilot.format import describe_period, describe_result
+from app.copilot.intent import match_question
 from app.copilot.llm import narrate, select_template
 from app.copilot.templates import execute_template
 from app.core.config import settings
@@ -86,13 +87,15 @@ async def copilot_query(
             status_code=400, detail=f"Invalid parameters for template {template_name!r}: {exc}"
         ) from exc
 
+    period = describe_period(result.get("date_from"), result.get("date_to"), now)
     narrative = None
     if api_key:
         narrative = narrate(
-            body.question, resolved_name, result, model=settings.llm_model, api_key=api_key
+            body.question, resolved_name, result, period=period,
+            model=settings.llm_model, api_key=api_key,
         )
     if narrative is None:
-        narrative = describe_result(resolved_name, result)
+        narrative = describe_result(resolved_name, result, now)
 
     return CopilotQueryResponse(
         question=body.question,

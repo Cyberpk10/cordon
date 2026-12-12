@@ -335,7 +335,7 @@ EXPECTED_EXAMPLE_ANSWERS = {
     "what's our MITRE coverage": (
         "framework_coverage",
         lambda r: r["framework"] == "mitre" and r["operating_controls"] == 1,
-        "MITRE ATT&CK: 1 of 21",
+        "1 of 21 MITRE ATT&CK controls",
     ),
 }
 
