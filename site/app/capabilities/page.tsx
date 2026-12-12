@@ -53,15 +53,51 @@ const CAPABILITIES = [
     icon: Layers,
     title: "Layered detection",
     description:
-      "Deterministic rules, a machine-learning classifier, and a bounded, injection-hardened language model vote together — so no single layer can be tricked into a clean verdict.",
+      "Deterministic rules set the verdict, while a machine-learning classifier and a bounded, injection-hardened language model adjust the risk score within strict limits — so no single layer, and no attacker-supplied text, can force a clean result.",
   },
   {
     icon: FileCheck2,
     title: "Compliance built in",
     description:
-      "Every finding maps automatically to MITRE ATLAS, NIST, ISO 27001, and SOC 2 controls.",
+      "Every finding maps automatically to MITRE ATT&CK, NIST, ISO 27001, and SOC 2 controls.",
   },
 ];
+
+// The first three cards are the autonomous-remediation ones; the availability note sits
+// directly beneath them, before the rest of the grid.
+const REMEDIATION_COUNT = 3;
+
+const AVAILABILITY_NOTE =
+  "Autonomous remediation currently runs on connected Gmail through our early-access program while our Google security review (CASA) is underway. Detection, analysis, deception, and alerting are available now.";
+
+function CapabilityGrid({ items, offset }: { items: typeof CAPABILITIES; offset: number }) {
+  return (
+    <ul className="grid border-t border-line sm:grid-cols-2">
+      {items.map((item, i) => (
+        <Reveal as="li" key={item.title} delay={Math.min(i * 0.06, 0.3)} y={16}>
+          <div
+            className={`flex h-full gap-6 border-b border-line py-10 sm:px-10 ${
+              i % 2 === 0 ? "sm:border-r sm:pl-0" : "sm:pl-10"
+            }`}
+          >
+            <div className="flex shrink-0 flex-col items-start gap-4">
+              <span aria-hidden className="font-mono text-xs text-fg-muted">
+                {String(offset + i + 1).padStart(2, "0")}
+              </span>
+              <item.icon aria-hidden className="h-5 w-5 text-accent-text" strokeWidth={1.5} />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-fg">{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
+                {item.description}
+              </p>
+            </div>
+          </div>
+        </Reveal>
+      ))}
+    </ul>
+  );
+}
 
 export default function CapabilitiesPage() {
   return (
@@ -89,34 +125,14 @@ export default function CapabilitiesPage() {
             <h2 id="capabilities-list" className="sr-only">
               Capabilities
             </h2>
-            <ul className="grid border-t border-line sm:grid-cols-2">
-              {CAPABILITIES.map((item, i) => (
-                <Reveal as="li" key={item.title} delay={Math.min(i * 0.06, 0.3)} y={16}>
-                  <div
-                    className={`flex h-full gap-6 border-b border-line py-10 sm:px-10 ${
-                      i % 2 === 0 ? "sm:border-r sm:pl-0" : "sm:pl-10"
-                    }`}
-                  >
-                    <div className="flex shrink-0 flex-col items-start gap-4">
-                      <span aria-hidden className="font-mono text-xs text-fg-muted">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <item.icon
-                        aria-hidden
-                        className="h-5 w-5 text-accent-text"
-                        strokeWidth={1.5}
-                      />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-semibold text-fg">{item.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
-                        {item.description}
-                      </p>
-                    </div>
-                  </div>
-                </Reveal>
-              ))}
-            </ul>
+            <CapabilityGrid items={CAPABILITIES.slice(0, REMEDIATION_COUNT)} offset={0} />
+            <Reveal y={12}>
+              <p className="py-8 text-sm leading-relaxed text-fg-muted">{AVAILABILITY_NOTE}</p>
+            </Reveal>
+            <CapabilityGrid
+              items={CAPABILITIES.slice(REMEDIATION_COUNT)}
+              offset={REMEDIATION_COUNT}
+            />
           </div>
         </section>
 
