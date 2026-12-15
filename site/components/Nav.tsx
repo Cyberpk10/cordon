@@ -11,7 +11,7 @@ const underline = (
 
 export default function Nav() {
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-surface-page/90 backdrop-blur supports-[backdrop-filter]:bg-surface-page/80">
+    <header className="sticky top-0 z-50 border-b border-line bg-surface-page/85 backdrop-blur-md supports-[backdrop-filter]:bg-surface-page/70">
       {/* Same skip link as the app: visible only on keyboard focus. */}
       <a
         href="#main"
@@ -51,8 +51,8 @@ export default function Nav() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a href={DEMO_MAILTO} className="btn btn-primary btn-md">
-            Get a demo
+          <a href={DEMO_MAILTO} className="btn btn-ghost btn-md">
+            Get a demo <span aria-hidden>&#8599;</span>
           </a>
           <MobileMenu />
         </div>

@@ -36,7 +36,7 @@ export default function WhyAegis() {
           <p className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
             Our principle
           </p>
-          <p className="mt-4 text-2xl font-semibold leading-snug text-fg sm:text-3xl">
+          <p className="mt-4 font-display text-2xl leading-snug font-semibold tracking-[-0.01em] text-fg sm:text-3xl">
             Catches phishing like a top analyst. Reports it like an
             auditor.
           </p>

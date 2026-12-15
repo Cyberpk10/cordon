@@ -4,7 +4,7 @@ const FRAMEWORKS = ["ISO 27001", "NIST CSF", "SOC 2", "MITRE ATT&CK"];
 
 export default function FrameworkBar() {
   return (
-    <section className="bg-surface-panel">
+    <section className="bg-surface-page">
       <Reveal
         y={12}
         className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-6 py-8 sm:flex-row sm:justify-between"
@@ -16,7 +16,7 @@ export default function FrameworkBar() {
           {FRAMEWORKS.map((framework) => (
             <span
               key={framework}
-              className="rounded-control border border-line px-3.5 py-1.5 text-sm font-normal text-fg-secondary"
+              className="rounded-full border border-line px-3.5 py-1.5 text-sm font-normal text-fg-secondary"
             >
               {framework}
             </span>

@@ -139,7 +139,7 @@ export default function CapabilitiesPage() {
         <section className="relative overflow-hidden bg-surface-page section-y">
           <Reveal
             y={24}
-            className="relative mx-auto max-w-4xl overflow-hidden rounded-card border border-line bg-gradient-to-br from-surface-panel to-surface-raised px-8 py-16 text-center sm:px-16"
+            className="relative mx-auto max-w-4xl overflow-hidden card px-8 py-16 text-center sm:px-16"
           >
             <div
               className="glow-blob glow-breathe pointer-events-none absolute -bottom-24 left-1/2 h-72 w-72 -translate-x-1/2 bg-accent/25"

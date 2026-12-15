@@ -14,7 +14,7 @@ export default function FeaturePills({
       {items.map((item) => (
         <li
           key={item.label}
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-raised/70 px-5 py-2.5 text-sm text-fg"
+          className="inline-flex items-center gap-2 rounded-full border border-line bg-white/[0.03] px-5 py-2.5 text-sm text-fg"
         >
           <item.icon aria-hidden className="h-4 w-4 shrink-0 text-accent-text" />
           {item.label}

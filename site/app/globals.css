@@ -10,39 +10,44 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Surfaces */
-  --color-surface-page: #070b16;
-  --color-surface-panel: #0d1326;
-  --color-surface-card: #0f1526;
-  --color-surface-raised: #161e36; /* chips, chrome bars, selected/hover states */
-  --color-line: #212b47;
-  --color-line-strong: #2e3a5c; /* hover borders, control borders */
+  /* Surfaces: a near-black base easing to deep navy. */
+  --color-surface-page: #05060c;
+  --color-surface-panel: #0a0f1e;
+  --color-surface-card: #111831;
+  --color-surface-card-end: #0f1529; /* bottom stop of the card gradient */
+  --color-surface-raised: #182142; /* chips, chrome bars, selected/hover states */
+  --color-line: rgb(255 255 255 / 0.08); /* hairline */
+  --color-line-strong: rgb(255 255 255 / 0.16); /* hover borders, control borders */
 
-  /* Text */
+  /* Text. fg-secondary is the muted body tone; fg-muted stays AA for small labels;
+   * fg-dim (3.4:1) is for decorative marks and large text only, never small copy. */
   --color-fg: #eef2fb;
-  --color-fg-secondary: #9aa6c2;
-  --color-fg-muted: #7581a0; /* AA on page/panel/card; not on surface-raised (4.2:1) */
+  --color-fg-secondary: #8e97b1;
+  --color-fg-muted: #7a83a0;
+  --color-fg-dim: #5c6480;
 
   /* Accent: #5a6cf0 is for non-text uses (borders, rules, bars, glows). Text uses
-   * accent-text; filled buttons use accent-fill, which holds 5:1 with a white label. */
+   * accent-text; filled buttons use the accent-fill -> accent-2 gradient, which holds
+   * 4.5:1+ with a white label across its whole length. */
   --color-accent: #5a6cf0;
   --color-accent-hover: #6a7cf5;
-  --color-accent-text: #6a7cf5;
+  --color-accent-text: #7d8cf6;
   --color-accent-fill: #5363dd;
   --color-accent-fill-hover: #4c5ccc;
-  --color-violet: #a080f0; /* secondary glow only */
+  --color-accent-2: #7c70e8;
+  --color-violet: #7c70e8; /* secondary glow only */
 
   /* Status */
-  --color-danger: #e85656;
+  --color-danger: #e8605f;
   --color-success: #4ecb86;
   --color-warning: #e6aa46;
 
   /* Radius: 8px controls, 12px cards (same as the app) */
   --radius-control: 8px;
-  --radius-card: 12px;
+  --radius-card: 16px;
 
   --font-sans: var(--font-inter);
-  --font-display: var(--font-space-grotesk);
+  --font-display: var(--font-fraunces);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -52,19 +57,34 @@
 }
 
 body {
-  background: var(--color-surface-page);
+  background-color: var(--color-surface-page);
+  background-image: linear-gradient(180deg, #05060c 0%, #0a0f1e 100%);
   color: var(--color-fg);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "cv11", "ss01";
 }
 
-/* Space Grotesk for page and section headlines (the site's own character); card titles
-   (h3/h4) and everything else stay on Inter, like the app. */
+/* Editorial serif (Fraunces) for page and section headlines: weight 600, tight leading,
+   slightly negative tracking. Card titles (h3/h4) and all UI copy stay on Inter. */
 h1,
 h2 {
-  font-family: var(--font-display), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+h1 {
+  line-height: 1.02;
+}
+
+/* The accent line of a headline ("by design."): serif italic in a soft accent tint. */
+.display-italic {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  color: #cdd4ea;
 }
 
 /* One visible keyboard focus ring for every interactive element (same accent ring as the
@@ -82,13 +102,14 @@ video:focus {
   outline-offset: -2px;
 }
 
-/* Faint technical grid texture — used sparingly (hero only), never as a glow */
+/* Fading 64px hairline grid, masked radially so it dissolves toward every edge. */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgb(33 43 71 / 0.55) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(33 43 71 / 0.55) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%);
+    linear-gradient(to right, rgb(255 255 255 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, black 10%, transparent 75%);
 }
 
 /* --- Shared primitives. Buttons mirror the app's Button (frontend/src/components/ui/
@@ -100,7 +121,7 @@ video:focus {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: var(--radius-control);
+    border-radius: 9999px;
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     font-weight: 600;
@@ -123,32 +144,71 @@ video:focus {
   }
   .btn-md {
     height: 2.25rem;
-    padding-inline: 1rem;
+    padding-inline: 1.1rem;
   }
   .btn-lg {
-    height: 2.75rem;
-    padding-inline: 1.5rem;
+    height: 3rem;
+    padding-inline: 1.6rem;
+    font-size: var(--text-base);
   }
 
+  /* Accent gradient pill with a soft glow. */
   .btn-primary {
     color: var(--color-white);
-    background-color: var(--color-accent-fill);
-    /* The app's flat fill, plus a soft accent glow as the site's one bit of extra depth. */
+    background-image: linear-gradient(135deg, var(--color-accent-fill) 0%, #6a5fd8 100%);
     box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.12),
-      0 8px 20px -10px rgb(90 108 240 / 0.6);
+      inset 0 1px 0 0 rgb(255 255 255 / 0.18),
+      0 10px 30px -10px rgb(90 108 240 / 0.7);
   }
   .btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
-    background-color: var(--color-accent-fill-hover);
+    background-image: linear-gradient(135deg, var(--color-accent-fill-hover) 0%, #5f54cc 100%);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.18),
+      0 14px 36px -10px rgb(90 108 240 / 0.85);
   }
 
-  .btn-secondary {
+  /* Ghost: transparent with a hairline border. */
+  .btn-secondary,
+  .btn-ghost {
     color: var(--color-fg);
-    background-color: var(--color-surface-card);
+    background-color: rgb(255 255 255 / 0.02);
     border: 1px solid var(--color-line-strong);
   }
-  .btn-secondary:hover:not(:disabled, [aria-disabled="true"]) {
-    background-color: var(--color-surface-raised);
+  .btn-secondary:hover:not(:disabled, [aria-disabled="true"]),
+  .btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: rgb(255 255 255 / 0.06);
+    border-color: rgb(255 255 255 / 0.28);
+  }
+
+  /* Small status pill ("Early access · ..."). */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-line-strong);
+    background-color: rgb(255 255 255 / 0.03);
+    padding: 0.4rem 0.9rem;
+    font-size: var(--text-xs);
+    line-height: 1.2;
+    color: var(--color-fg-secondary);
+  }
+  .pill-dot {
+    height: 0.4rem;
+    width: 0.4rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--color-accent-hover);
+    box-shadow: 0 0 0 3px rgb(90 108 240 / 0.2), 0 0 12px 2px rgb(90 108 240 / 0.7);
+  }
+
+  /* Uppercase eyebrow above a section headline. */
+  .eyebrow {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-accent-text);
   }
 
   /* Static content card, same treatment as the app's Card. */
@@ -156,7 +216,10 @@ video:focus {
     border-radius: var(--radius-card);
     border: 1px solid var(--color-line);
     background-color: var(--color-surface-card);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+    background-image: linear-gradient(180deg, var(--color-surface-card) 0%, var(--color-surface-card-end) 100%);
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.04),
+      0 20px 40px -24px rgb(0 0 0 / 0.6);
   }
 
   /* Marketing flair on the main feature cards only: a gentle lift and border-brighten,
@@ -185,7 +248,7 @@ video:focus {
     transition: color 150ms ease;
   }
   .link:hover {
-    color: #8593f8;
+    color: #a3adf9;
     text-decoration: underline;
   }
 
@@ -202,13 +265,13 @@ video:focus {
 /* One vertical rhythm for every content section, and one divider between any two of them,
    so neighbouring sections on the same surface never blur together. */
 @utility section-y {
-  padding-block: 4rem;
+  padding-block: 5rem;
   @media (width >= 40rem) {
-    padding-block: 6rem;
+    padding-block: 7.5rem;
   }
 }
 main > section + section {
-  border-top: 1px solid rgb(33 43 71 / 0.6);
+  border-top: 1px solid rgb(255 255 255 / 0.06);
 }
 
 /* Soft ambient glow blobs — used sparingly (hero, final CTA) for depth, never full-bleed. */

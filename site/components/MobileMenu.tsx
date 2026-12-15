@@ -51,7 +51,7 @@ export default function MobileMenu() {
         aria-controls={panelId}
         aria-label={open ? "Close menu" : "Open menu"}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-9 items-center justify-center rounded-control border border-line-strong bg-surface-card text-fg transition-colors duration-150 hover:bg-surface-raised"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong bg-white/[0.02] text-fg transition-colors duration-150 hover:bg-white/[0.06]"
       >
         {open ? <X aria-hidden className="h-4 w-4" /> : <Menu aria-hidden className="h-4 w-4" />}
       </button>

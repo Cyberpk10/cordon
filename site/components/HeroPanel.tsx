@@ -1,132 +1,140 @@
 "use client";
 
 import { motion, type Variants } from "framer-motion";
-import {
-  ShieldAlert,
-  CheckCircle2,
-  FileCheck2,
-} from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { PLAYGROUND_SAMPLES } from "@/lib/playgroundData";
-import AuthChip from "@/components/ui/AuthChip";
-import WindowChrome from "@/components/ui/WindowChrome";
 
-// The hero's product panel is not a mockup: every field below is read straight off the real
-// PayPal credential-phishing sample in lib/playgroundData.ts (captured from an actual Cordon
-// analyzer response — see that file's docstring). Only a representative subset of the 9 real
-// indicators is shown, chosen by score, to keep a hero-sized panel legible.
+// The hero's product card is not a mockup: sender, score, verdict, indicators, link and
+// framework controls are read straight off the real PayPal credential-phishing sample in
+// lib/playgroundData.ts (captured from an actual Cordon analyzer response — see that file's
+// docstring). Only the three highest-scoring of its real indicators are shown.
 const sample = PLAYGROUND_SAMPLES.find((s) => s.key === "phishing")!;
-const topIndicators = [...sample.indicators]
-  .sort((a, b) => b.score - a.score)
-  .slice(0, 3);
+const topIndicators = [...sample.indicators].sort((a, b) => b.score - a.score).slice(0, 3);
+
+// Never a live attacker link, same rule as the product: scheme and dots defanged.
+const rawLink = sample.email.body.match(/https?:\/\/\S+/)?.[0] ?? "";
+const defangedLink = rawLink.replace(/^http/, "hxxp").replace(/\./g, "[.]");
+
+const FRAMEWORK_SHORT: Record<string, string> = {
+  mitre_attack: "MITRE ATT&CK",
+  nist_csf: "NIST",
+  iso_27001: "ISO",
+  soc2: "SOC 2",
+};
 
 const container: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.3 } },
+  visible: { transition: { staggerChildren: 0.08, delayChildren: 0.35 } },
 };
 
 const row: Variants = {
-  hidden: { opacity: 0, y: 12 },
+  hidden: { opacity: 0, y: 10 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } },
 };
+
+const heading = "text-[10.5px] font-semibold uppercase tracking-[0.1em] text-fg-muted";
 
 export default function HeroPanel() {
   return (
     <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={container}
-      className="overflow-hidden rounded-card border border-line bg-surface-card/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-sm"
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className="relative rotate-[1.4deg]"
     >
-      <WindowChrome
-        title="Case review"
-        right={
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-fg-muted">
-            <span aria-hidden className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-75" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-danger" />
-            </span>
-            Live verdict
-          </span>
-        }
-      />
+      <span className="absolute -top-4 right-0 z-10 rounded-full border border-line bg-surface-panel/80 px-3 py-1.5 text-[11px] text-fg-secondary backdrop-blur">
+        Live verdict
+      </span>
 
-      <div className="px-5 py-6 sm:px-7 sm:py-7">
-        {/* Sender / subject */}
-        <motion.div variants={row} className="space-y-1 border-b border-line/60 pb-5 text-sm">
-          <p className="text-fg-muted">
-            From <span className="text-fg-secondary">{sample.email.fromDisplay}</span>{" "}
-            <span className="font-mono text-xs text-fg-muted">
-              &lt;{sample.email.fromAddress}&gt;
-            </span>
-          </p>
-          <p className="font-normal text-fg">{sample.email.subject}</p>
-        </motion.div>
-
-        {/* Verdict + score */}
+      <motion.figure
+        initial="hidden"
+        animate="visible"
+        variants={container}
+        aria-label={`Example Cordon verdict: ${sample.verdict}, risk score ${sample.score} of 100`}
+        className="rounded-[22px] border border-line bg-gradient-to-b from-surface-card to-surface-card-end p-5 shadow-[0_40px_80px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.02)] sm:p-6"
+      >
+        {/* Sender + score */}
         <motion.div
           variants={row}
-          className="mt-5 flex flex-wrap items-center justify-between gap-4"
+          className="flex items-center justify-between gap-4 border-b border-line pb-4"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-danger/30 bg-danger/10 px-4 py-1.5 text-sm font-semibold uppercase tracking-wider text-danger">
-            <ShieldAlert className="h-4 w-4" />
-            Malicious
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-danger/50 bg-danger/15 font-display font-bold text-danger"
+            >
+              {sample.email.fromDisplay[0]}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg">{sample.email.fromDisplay}</p>
+              <p className="truncate text-xs text-fg-muted">{sample.email.fromAddress}</p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-              Risk score
-            </p>
-            <p className="font-display text-3xl font-semibold text-danger">
+          <div className="shrink-0 text-right">
+            <p className="font-display text-[1.75rem] leading-none font-bold text-danger">
               {sample.score}
-              <span className="text-base font-semibold text-fg-muted">/100</span>
             </p>
+            <p className="mt-1 text-[11px] tracking-[0.05em] text-danger uppercase">/ 100</p>
           </div>
+        </motion.div>
+
+        {/* Verdict */}
+        <motion.div variants={row} className="mt-4 flex flex-wrap items-center gap-2.5">
+          <span className="rounded-[7px] border border-danger/35 bg-danger/12 px-2.5 py-1 text-xs font-bold tracking-[0.05em] text-danger">
+            MALICIOUS
+          </span>
+          <span className="text-[12.5px] text-fg-secondary">{sample.label.toLowerCase()}</span>
         </motion.div>
 
         {/* Top indicators */}
-        <motion.div variants={row} className="mt-6">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-            Top indicators ({sample.indicators.length} total)
-          </p>
-          <ul className="mt-3 space-y-2.5">
+        <motion.div variants={row} className="mt-5">
+          <p className={heading}>Top indicators</p>
+          <ul className="mt-2.5 space-y-2">
             {topIndicators.map((ind) => (
-              <li key={ind.id} className="flex items-start gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
-                <span className="text-sm font-normal text-fg">{ind.title}</span>
+              <li key={ind.id} className="flex items-center gap-2.5 text-[13px] text-[#d3d9ec]">
+                <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-danger" />
+                {ind.title}
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <AuthChip label="SPF" result={sample.auth.spf} size="sm" />
-            <AuthChip label="DKIM" result={sample.auth.dkim} size="sm" />
-            <AuthChip label="DMARC" result={sample.auth.dmarc} size="sm" />
-          </div>
         </motion.div>
 
-        {/* Frameworks */}
-        <motion.div variants={row} className="mt-6 border-t border-line/60 pt-5">
-          <div className="flex items-center gap-2">
-            <FileCheck2 className="h-3.5 w-3.5 text-accent-text" />
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-              Mapped to compliance frameworks
+        {/* Defanged link */}
+        {defangedLink && (
+          <motion.div variants={row} className="mt-5">
+            <p className={heading}>Link (defanged)</p>
+            <p className="mt-2 rounded-[9px] border border-line bg-white/[0.03] px-3 py-2.5 font-mono text-[12px] break-all text-fg-secondary">
+              {defangedLink}
             </p>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          </motion.div>
+        )}
+
+        {/* Framework mapping */}
+        <motion.div variants={row} className="mt-5">
+          <p className={heading}>Framework mapping</p>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
             {sample.frameworks.map((fw) => (
-              <span
+              <li
                 key={fw.key}
                 title={fw.controls[0]?.name}
-                className="inline-flex items-center gap-1 rounded-control border border-line bg-surface-raised/70 px-2.5 py-1 text-[11px] font-normal text-fg-secondary"
+                className="rounded-full border border-line bg-white/[0.02] px-2.5 py-1 text-[11.5px] text-[#aeb6d4]"
               >
-                <CheckCircle2 className="h-3 w-3 text-accent-text" />
-                {fw.label}
-                {fw.controls[0] && (
-                  <span className="font-mono text-fg-secondary">{fw.controls[0].id}</span>
-                )}
-              </span>
+                {FRAMEWORK_SHORT[fw.key] ?? fw.label}
+                {fw.controls[0] && ` ${fw.controls[0].id}`}
+              </li>
             ))}
-          </div>
+          </ul>
         </motion.div>
-      </div>
+
+        {/* Action */}
+        <motion.p
+          variants={row}
+          className="mt-5 flex items-center justify-center gap-2 rounded-[11px] border border-accent/40 bg-accent/12 px-3 py-3 text-[13.5px] font-semibold text-[#c7cdf6]"
+        >
+          <RotateCcw aria-hidden className="h-3.5 w-3.5" />
+          Quarantined · one tap to undo
+        </motion.p>
+      </motion.figure>
     </motion.div>
   );
 }

@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Real-time phishing analysis, autonomous containment, and audit-ready compliance evidence.",
     start_url: "/",
     display: "standalone",
-    background_color: "#070b16",
-    theme_color: "#070b16",
+    background_color: "#05060c",
+    theme_color: "#05060c",
     icons: [
       {
         src: "/icon-512.png",

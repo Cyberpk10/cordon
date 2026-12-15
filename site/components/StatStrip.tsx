@@ -28,7 +28,7 @@ export default function StatStrip() {
       >
         {STATS.map((stat) => (
           <div key={stat.label} className="text-center sm:text-left">
-            <div className="font-display text-3xl font-semibold tracking-tight text-fg">
+            <div className="font-display text-4xl font-semibold tracking-tight text-fg">
               {stat.value}
             </div>
             <div className="mt-1 text-sm font-semibold text-fg-secondary">

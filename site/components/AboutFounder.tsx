@@ -134,7 +134,7 @@ export default function AboutFounder() {
                   {group.skills.map((skill) => (
                     <span
                       key={skill}
-                      className="inline-flex items-center rounded-full border border-line bg-surface-raised/70 px-3 py-1 text-xs font-normal text-fg"
+                      className="inline-flex items-center rounded-full border border-line bg-white/[0.03] px-3 py-1 text-xs font-normal text-fg"
                     >
                       {skill}
                     </span>
