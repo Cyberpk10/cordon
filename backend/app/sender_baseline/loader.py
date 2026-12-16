@@ -15,6 +15,11 @@ from app.core.time import to_naive_utc
 from app.db.models import SenderObservation, SimulationDomain, User
 from app.indicators.domain_utils import registrable_domain
 from app.sender_baseline.aggregation import ObservationRow, SenderBaseline, build_baseline
+from app.sender_baseline.domain_origin import (
+    DomainOriginBaseline,
+    DomainOriginRow,
+    build_domain_origin_baseline,
+)
 from app.sender_baseline.signals import MessageSignals
 
 # Consumer mailbox providers: a shared provider domain says nothing about which organisation
@@ -62,10 +67,55 @@ def load_sender_baseline(db: Session, account_id: UUID, from_addr: str) -> Sende
     )
 
 
+def load_domain_origin_baseline(db: Session, account_id: UUID, domain: str) -> DomainOriginBaseline:
+    """Origin baseline for a sender's registrable domain (app.sender_baseline.domain_origin),
+    over the same lookback window. Free-mail domains get none: a shared provider domain says
+    nothing about one organisation's networks."""
+    domain = domain.strip().lower()
+    if domain in FREE_MAIL_DOMAINS:
+        return build_domain_origin_baseline(domain, [])
+    rows = (
+        db.query(SenderObservation)
+        .filter(
+            SenderObservation.account_id == account_id,
+            SenderObservation.from_domain == domain,
+            SenderObservation.observed_at >= _cutoff(),
+        )
+        .all()
+    )
+    return build_domain_origin_baseline(
+        domain,
+        [
+            DomainOriginRow(
+                observed_at=to_naive_utc(r.observed_at),
+                origin_netblock=r.origin_netblock,
+                sending_netblock=r.sending_netblock,
+                origin_country=r.origin_country,
+                auth_pass=r.auth_pass,
+                verdict=r.verdict,
+            )
+            for r in rows
+        ],
+    )
+
+
+class BaselineLookup:
+    """What run_email_pipeline uses to fetch baselines once it has parsed the From address:
+    callable with the address (the per-sender baseline), plus `domain_origin(domain)`."""
+
+    def __init__(self, db: Session, account_id: UUID) -> None:
+        self._db = db
+        self._account_id = account_id
+
+    def __call__(self, from_addr: str) -> SenderBaseline:
+        return load_sender_baseline(self._db, self._account_id, from_addr)
+
+    def domain_origin(self, domain: str) -> DomainOriginBaseline:
+        return load_domain_origin_baseline(self._db, self._account_id, domain)
+
+
 def baseline_lookup_for(db: Session, account_id: UUID) -> Callable[[str], SenderBaseline]:
-    """The callable run_email_pipeline uses to fetch the sender's baseline once it has parsed
-    the From address."""
-    return lambda from_addr: load_sender_baseline(db, account_id, from_addr)
+    return BaselineLookup(db, account_id)
 
 
 def load_account_domains(db: Session, account_id: UUID) -> frozenset[str]:
@@ -116,6 +166,9 @@ def record_observation(
             return_path_domain=signals.return_path_domain,
             auth_pass=signals.auth_pass,
             verdict=verdict,
+            origin_netblock=signals.origin_netblock,
+            sending_netblock=signals.sending_netblock,
+            origin_country=signals.origin_country,
         )
     )
     try:

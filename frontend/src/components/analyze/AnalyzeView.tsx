@@ -88,6 +88,7 @@ export default function AnalyzeView({ state }: { state: AnalyzerState }) {
             <div ref={emailResultRef} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-6 focus:outline-none">
               <AnalysisResultCard
                 verdict={email.result.verdict}
+                contentAssessment={email.result.content_assessment}
                 score={email.result.score}
                 summary={summarizeIndicators(email.result.verdict, email.result.indicators, {
                   none: "No phishing indicators were detected in this email.",

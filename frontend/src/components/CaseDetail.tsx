@@ -131,6 +131,7 @@ export default function CaseDetail({ caseId, onBack, onDeleted }: CaseDetailProp
 
           <AnalysisResultCard
             verdict={caseData.verdict}
+            contentAssessment={caseData.content_assessment}
             score={caseData.score}
             summary={summarizeIndicators(caseData.verdict, caseData.indicators, {
               none: "No phishing indicators were detected in this message.",

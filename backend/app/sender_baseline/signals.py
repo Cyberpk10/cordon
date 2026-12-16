@@ -28,6 +28,7 @@ from app.geo.lookup import lookup_country
 from app.indicators.domain_utils import registrable_domain
 from app.models.schemas import AuthResultValue
 from app.parsing.auth_results import extract_spf_client_ip
+from app.sender_baseline.domain_origin import netblock
 from app.parsing.received_chain import (
     extract_originating_ip,
     extract_received_spf_client_ip,
@@ -52,6 +53,13 @@ class MessageSignals:
     reply_to_domain: str | None
     return_path_domain: str | None
     auth_pass: bool
+    # Where the message was submitted from (app.sender_baseline.domain_origin): X-Originating-IP,
+    # else the earliest external Received hop. Plus the netblocks of that origin and of the
+    # sending server, recorded per observation to build the sender domain's origin baseline.
+    origin_ip: str | None = None
+    origin_country: str | None = None
+    origin_netblock: str | None = None
+    sending_netblock: str | None = None
 
 
 def _domain_of_address(address: str | None) -> str | None:
@@ -124,6 +132,12 @@ def extract_signals(email: Message) -> MessageSignals | None:
         if sending_ip is None:
             sending_ip = ip  # keep the IP even when it has no country
 
+    originating = extract_originating_ip(email.originating_ip_header)
+    earliest_public = next((h.ip for h in reversed(hops) if h.is_public and h.ip), None)
+    origin_ip = originating or earliest_public
+    origin_geo = lookup_country(origin_ip) if origin_ip else None
+    server_ip = spf_ip or (hop.ip if hop else None)
+
     _, return_path = parseaddr(_header(email, "Return-Path") or "")
     return MessageSignals(
         from_addr=from_addr,
@@ -137,4 +151,8 @@ def extract_signals(email: Message) -> MessageSignals | None:
         reply_to_domain=_domain_of_address(email.reply_to_address),
         return_path_domain=_domain_of_address(return_path),
         auth_pass=authenticates_as_sender(email),
+        origin_ip=origin_ip,
+        origin_country=origin_geo.country_code if origin_geo and origin_geo.status == "resolved" else None,
+        origin_netblock=netblock(origin_ip),
+        sending_netblock=netblock(server_ip),
     )

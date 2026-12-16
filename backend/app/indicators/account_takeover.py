@@ -43,7 +43,9 @@ from app.indicators.urgency_language import _PATTERN as _URGENCY_PATTERN
 from app.models.schemas import Indicator, Severity
 from app.channels.message import Channel, Message
 from app.sender_baseline.aggregation import SenderBaseline, usual_countries, usual_providers
+from app.sender_baseline.domain_origin import DomainOriginBaseline, assess_origin
 from app.sender_baseline.signals import MessageSignals, extract_signals
+from app.indicators import advance_fee
 from app.sender_history.aggregation import SenderHistorySnapshot
 
 EXTERNAL_ID = "ACCOUNT_TAKEOVER"
@@ -91,6 +93,7 @@ _INTENT_TEXT = {
     "credential": "asks for login credentials",
     "mfa": "asks for an MFA or verification code",
     "gift_cards": "asks for gift cards",
+    "advance_fee": "offers a fund or grant to claim (an advance-fee lure)",
     "urgent_action": "pressures you to act urgently on a link or attachment",
 }
 
@@ -121,9 +124,23 @@ def _circular_gap(hour: int, other: int) -> int:
     return min(d, 24 - d)
 
 
-def _anomalies(signals: MessageSignals, baseline: SenderBaseline) -> list[tuple[str, str]]:
+def _anomalies(
+    signals: MessageSignals, baseline: SenderBaseline, domain_origin: DomainOriginBaseline | None = None
+) -> list[tuple[str, str]]:
     """(plain-English clause, evidence line) per anomaly found."""
     found: list[tuple[str, str]] = []
+
+    origin = (
+        assess_origin(signals.origin_ip, signals.origin_country, signals.auth_pass, domain_origin)
+        if domain_origin is not None and domain_origin.domain == signals.from_domain
+        else None
+    )
+    if origin is not None:
+        found.append((
+            f"was submitted from {origin.origin_ip}, a network {signals.from_domain} mail has not come from before",
+            f"New origin network: {origin.origin_ip} ({origin.origin_netblock}); domain baseline: "
+            f"{', '.join(origin.known_netblocks[:3])}",
+        ))
 
     if signals.sending_country and signals.country_source:
         seen = baseline.countries.get(signals.country_source, {})
@@ -199,6 +216,9 @@ def _intents(email: Message) -> list[tuple[str, str]]:
     mfa = _MFA_PATTERN.search(text)
     if mfa:
         found.append(("mfa", f"MFA/verification-code request: {mfa.group(0).strip()!r}"))
+    strong, generic = advance_fee.detect(email)
+    if advance_fee.fires(strong, generic):
+        found.append(("advance_fee", "Fund/grant claim: " + ", ".join((strong or generic)[:3])))
     gift = _GIFT_CARD_PATTERN.search(text)
     if gift:
         found.append(("gift_cards", f"Gift-card request: {gift.group(0).strip()!r}"))
@@ -229,7 +249,7 @@ def assess(email: Message, history: SenderHistorySnapshot | None) -> TakeoverAss
     if signals is None or signals.from_addr != baseline.from_addr or not signals.auth_pass:
         return None
 
-    anomalies = _anomalies(signals, baseline)
+    anomalies = _anomalies(signals, baseline, history.domain_origin_baseline)
     if not anomalies:
         return None
     intents = _intents(email)

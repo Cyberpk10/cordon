@@ -661,6 +661,20 @@ class Settings:
     enable_ml_classifier: bool = field(
         default_factory=lambda: _env_bool("ENABLE_ML_CLASSIFIER", False)
     )
+    # Image OCR (2026-12-15). Off by default: when on, inline/attached images are OCR'd
+    # (app.parsing.ocr) and the text joins what the indicator rules read, so an image-only scam
+    # is read like a text one. Needs the optional `[ocr]` extra (pytesseract + Pillow) and the
+    # tesseract binary; if either is missing OCR is skipped silently. Bounded per message.
+    enable_image_ocr: bool = field(default_factory=lambda: _env_bool("ENABLE_IMAGE_OCR", False))
+    image_ocr_max_images: int = field(
+        default_factory=lambda: int(os.environ.get("IMAGE_OCR_MAX_IMAGES", "3"))
+    )
+    image_ocr_max_bytes: int = field(
+        default_factory=lambda: int(os.environ.get("IMAGE_OCR_MAX_BYTES", str(5 * 1024 * 1024)))
+    )
+    image_ocr_timeout_seconds: float = field(
+        default_factory=lambda: float(os.environ.get("IMAGE_OCR_TIMEOUT_SECONDS", "10"))
+    )
     # Empty string means "use the default backend/app/ml/artifacts/ location" (see
     # app.ml.classifier) — only needs overriding for a non-standard deployment layout.
     ml_artifacts_dir: str = field(default_factory=lambda: os.environ.get("ML_ARTIFACTS_DIR", ""))

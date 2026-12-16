@@ -4,5 +4,7 @@
   "phishing_shortener_credential_harvest.eml": "malicious",
   "benign_newsletter.eml": "safe",
   "benign_internal_it_notice.eml": "safe",
-  "benign_legit_password_reset.eml": "safe"
+  "benign_legit_password_reset.eml": "safe",
+  "advance_fee_image_only_bis_aid.eml": "malicious",
+  "benign_image_newsletter.eml": "safe"
 }

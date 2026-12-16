@@ -48,6 +48,17 @@ class Attachment:
 
 
 @dataclass
+class InlineImage:
+    """An image the message carries (inline part or image attachment), metadata only: the
+    bytes are never kept. Read by app.indicators.image_only."""
+
+    content_type: str
+    size_bytes: int
+    inline: bool  # True for an inline/cid part, False for an image attachment
+    sha256: str | None = None
+
+
+@dataclass
 class Message:
     channel: Channel = Channel.EMAIL
     headers: dict[str, str] = field(default_factory=dict)
@@ -79,6 +90,14 @@ class Message:
     received_headers: list[str] = field(default_factory=list)
     originating_ip_header: str | None = None
     received_spf_header: str | None = None
+    # Images the message carries (inline parts + image attachments) and remote <img> tags in
+    # the HTML that aren't tracking pixels. Read by app.indicators.image_only.
+    images: list[InlineImage] = field(default_factory=list)
+    remote_image_count: int = 0
+    # Text OCR'd from those images (app.parsing.ocr; empty unless ENABLE_IMAGE_OCR). It is
+    # also appended to body_text so the text rules read it; image_only measures the body
+    # without it.
+    ocr_text: str = ""
 
 
 def domain_of(url: str) -> str | None:

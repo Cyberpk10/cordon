@@ -15,6 +15,8 @@ CONTRACT_KEYS = {"verdict", "score", "category", "summary", "top_indicators", "a
 CONTRACT_KEYS = CONTRACT_KEYS | {"account_takeover", "sender_baseline", "investigation"}
 # Added additively with link defang + interstitial.
 CONTRACT_KEYS = CONTRACT_KEYS | {"links"}
+# Added additively with the low-confidence content assessment.
+CONTRACT_KEYS = CONTRACT_KEYS | {"content_assessment"}
 
 
 @pytest.fixture()

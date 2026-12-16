@@ -10,12 +10,13 @@ import {
 import type {
   AuthResultValue,
   AuthResults,
+  ContentAssessment,
   FrameworkControlRef,
   Severity,
   Verdict,
 } from "../../types/analysis";
 import { Badge, Button, Card, type BadgeTone } from "../ui";
-import { VERDICT_META } from "../verdict";
+import { CONTENT_ASSESSMENT_META, VERDICT_META } from "../verdict";
 
 /** The minimum the card needs from a fired rule — satisfied by email/chat indicators
  * directly and by intrusion findings (whose `points` map to `score`). */
@@ -107,6 +108,8 @@ interface AnalysisResultCardProps {
   frameworkMappings: Record<string, FrameworkControlRef[]>;
   /** Extra note under the header (e.g. "2 other incidents also detected"). */
   footnote?: ReactNode;
+  /** Low-confidence Safe (email only): replaces the confident "Safe" header. */
+  contentAssessment?: ContentAssessment | null;
 }
 
 export default function AnalysisResultCard({
@@ -120,9 +123,11 @@ export default function AnalysisResultCard({
   indicatorsLabel = "Top indicators",
   frameworkMappings,
   footnote,
+  contentAssessment,
 }: AnalysisResultCardProps) {
   const [showControlNames, setShowControlNames] = useState(false);
-  const meta = VERDICT_META[verdict];
+  const lowConfidence = verdict === "safe" && contentAssessment ? CONTENT_ASSESSMENT_META[contentAssessment] : null;
+  const meta = lowConfidence ?? VERDICT_META[verdict];
   const Icon = meta.icon;
   const top = rankIndicators(indicators).slice(0, 4);
   // Two-column facts grid: if the half-width items don't pair up evenly, stretch the last
@@ -146,7 +151,7 @@ export default function AnalysisResultCard({
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Verdict</p>
           <h2 className={clsx("text-2xl font-semibold leading-tight", meta.text)}>{meta.label}</h2>
-          <p className="mt-1 text-sm text-fg-secondary">{summary}</p>
+          <p className="mt-1 text-sm text-fg-secondary">{lowConfidence ? lowConfidence.message : summary}</p>
         </div>
         <div className="w-full shrink-0 sm:w-36 sm:text-right">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Risk score</p>

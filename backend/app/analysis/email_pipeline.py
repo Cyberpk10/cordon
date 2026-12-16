@@ -11,6 +11,7 @@ import logging
 from dataclasses import dataclass, replace
 from typing import Callable
 
+from app.analysis.content import assess_content
 from app.analysis.sender_ip import build_sender_ip_info
 from app.geo.countries import COUNTRY_NAMES
 from app.indicators import account_takeover
@@ -65,6 +66,9 @@ class PipelineResult:
     # Links, sending IP/provider and campaign signature, persisted on Case.artifacts for the
     # investigation tools (app.investigation.artifacts).
     artifacts: dict | None = None
+    # "insufficient" / "image_not_read" when a Safe verdict has low confidence because there was
+    # little or no readable content (app.analysis.content). None otherwise.
+    content_assessment: str | None = None
 
 
 def run_email_pipeline(
@@ -89,6 +93,9 @@ def run_email_pipeline(
         baseline = baseline_lookup(signals.from_addr)
         sender_history = replace(sender_history or empty_sender_history(), sender_baseline=baseline)
         baseline_info = baseline_summary(baseline, lambda c: COUNTRY_NAMES.get(c, c))
+        domain_origin = getattr(baseline_lookup, "domain_origin", None)
+        if domain_origin is not None:
+            sender_history = replace(sender_history, domain_origin_baseline=domain_origin(signals.from_domain))
 
     indicators = run_indicators(parsed, sender_history)
 
@@ -146,4 +153,5 @@ def run_email_pipeline(
         sender_baseline=baseline_info,
         account_takeover=takeover.as_dict() if takeover else None,
         artifacts=build_artifacts(parsed, signals),
+        content_assessment=assess_content(parsed, indicators, verdict),
     )

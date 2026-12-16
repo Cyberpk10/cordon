@@ -33,6 +33,11 @@ dev = [
     "pytest>=8.0",
     "respx>=0.21",
 ]
+# Optional image OCR (ENABLE_IMAGE_OCR); also needs the tesseract binary installed.
+ocr = [
+    "pytesseract>=0.3.10",
+    "Pillow>=10.0",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

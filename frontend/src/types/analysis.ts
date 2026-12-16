@@ -128,7 +128,11 @@ export interface AnalyzeResponse {
   sender_ip_info?: SenderIpInfo | null;
   account_takeover?: AccountTakeoverFinding | null;
   sender_baseline?: SenderBaselineSummary | null;
+  /** Set only on a Safe verdict with low confidence (little or no readable content). */
+  content_assessment?: ContentAssessment | null;
 }
+
+export type ContentAssessment = "insufficient" | "image_not_read";
 
 // ---- Activity-log analyzer (pasted raw CSV, reuses the intrusion-detection engine) ------
 
@@ -209,6 +213,7 @@ export interface CaseDetail {
   sender_ip_info?: SenderIpInfo | null;
   account_takeover?: AccountTakeoverFinding | null;
   sender_baseline?: SenderBaselineSummary | null;
+  content_assessment?: ContentAssessment | null;
   latest_label: Label | null;
   status?: CaseStatus;
   priority?: CasePriority | null;

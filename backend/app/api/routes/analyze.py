@@ -69,6 +69,7 @@ def case_from_result(
         account_takeover=result.account_takeover,
         sender_baseline=result.sender_baseline,
         artifacts=result.artifacts,
+        content_assessment=result.content_assessment,
         raw_email_path=raw_email_path,
         content_hash=content_hash,
     )
@@ -145,6 +146,8 @@ def persist_case_and_build_response(
         sender_ip_info=result.sender_ip_info,
         account_takeover=result.account_takeover,
         sender_baseline=result.sender_baseline,
+        # A detonation/deception rescore that left Safe makes the low-confidence note moot.
+        content_assessment=result.content_assessment if case.verdict == Verdict.SAFE.value else None,
     )
 
 

@@ -42,6 +42,8 @@ def test_rejects_empty_file(authed_client):
         "benign_newsletter.eml",
         "benign_internal_it_notice.eml",
         "benign_legit_password_reset.eml",
+        "advance_fee_image_only_bis_aid.eml",
+        "benign_image_newsletter.eml",
     ],
 )
 def test_labeled_samples_match_expected_verdict(authed_client, load_eml, labeled_samples, filename):

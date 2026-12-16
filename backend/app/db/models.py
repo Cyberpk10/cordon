@@ -280,6 +280,10 @@ class Case(Base):
     # risk_engine.DETONATION_MAX_CONTRIBUTION_POINTS. Additive only; the D7 gate subtracts it, the
     # same way it subtracts llm_intent_risk, so a third-party scanner verdict never moves mail.
     detonation_points: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # "insufficient" (too little content to assess) or "image_not_read" (the message is an
+    # image and OCR is off), set only when the verdict is Safe: a low-confidence clean, shown
+    # as such instead of a confident Safe. None otherwise. app.analysis.content.
+    content_assessment: Mapped[str | None] = mapped_column(String, nullable=True)
 
     labels: Mapped[list["Label"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -989,6 +993,7 @@ class SenderObservation(Base):
     __table_args__ = (
         UniqueConstraint("account_id", "content_hash", name="uq_sender_observations_account_hash"),
         Index("ix_sender_observations_account_from", "account_id", "from_addr"),
+        Index("ix_sender_observations_account_domain", "account_id", "from_domain"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -1013,6 +1018,11 @@ class SenderObservation(Base):
     return_path_domain: Mapped[str | None] = mapped_column(String, nullable=True)
     auth_pass: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     verdict: Mapped[str] = mapped_column(String, nullable=False)
+    # Sender-domain origin baseline (app.sender_baseline.domain_origin): the submitting origin
+    # (X-Originating-IP or earliest external hop) and the sending server, as netblocks.
+    origin_netblock: Mapped[str | None] = mapped_column(String, nullable=True)
+    sending_netblock: Mapped[str | None] = mapped_column(String, nullable=True)
+    origin_country: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Investigation(Base):

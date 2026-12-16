@@ -17,10 +17,11 @@ from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-from app.channels.message import Attachment, Channel, Link, Message
+from app.channels.message import Attachment, Channel, InlineImage, Link, Message
 from app.indicators.domain_utils import normalize_href
 from app.parsing.attachment_inspect import inspect as inspect_attachment
 from app.parsing.auth_results import parse_authentication_results
+from app.parsing.ocr import OCR_MARKER, extract_text as ocr_extract_text
 
 _URL_RE = re.compile(r"https?://[^\s<>\"'()]+", re.IGNORECASE)
 
@@ -60,6 +61,42 @@ class _LinkExtractor(HTMLParser):
         self.links.append((text, self._current_href))
         self._current_href = None
         self._current_text = []
+
+
+class _RemoteImageCounter(HTMLParser):
+    """Counts <img> tags that load a remote http(s) image and aren't tracking pixels (a
+    declared width or height of 2px or less). Inline cid: images are counted from the MIME
+    parts instead."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() != "img":
+            return
+        values = {k.lower(): (v or "") for k, v in attrs}
+        if not values.get("src", "").lower().startswith(("http://", "https://")):
+            return
+        for dim in ("width", "height"):
+            digits = re.match(r"\s*(\d+)", values.get(dim, ""))
+            if digits and int(digits.group(1)) <= 2:
+                return
+        self.count += 1
+
+    handle_startendtag = handle_starttag
+
+
+def _count_remote_images(body_html: str) -> int:
+    if not body_html:
+        return 0
+    counter = _RemoteImageCounter()
+    try:
+        counter.feed(body_html)
+        counter.close()
+    except Exception:  # noqa: BLE001 - malformed HTML must never break parsing
+        pass
+    return counter.count
 
 
 _SKIP_TEXT_TAGS = {"script", "style", "head", "title", "noscript", "template"}
@@ -160,10 +197,14 @@ def _extract_links(body_html: str, body_text: str) -> list[Link]:
     return links
 
 
-def _walk_body_and_attachments(msg: EmailMessage) -> tuple[str, str, list[Attachment]]:
+def _walk_body_and_attachments(
+    msg: EmailMessage,
+) -> tuple[str, str, list[Attachment], list[InlineImage], list[bytes]]:
     body_text_parts: list[str] = []
     body_html_parts: list[str] = []
     attachments: list[Attachment] = []
+    images: list[InlineImage] = []
+    image_payloads: list[bytes] = []  # for OCR only; never stored
 
     for part in msg.walk():
         if part.is_multipart():
@@ -178,15 +219,34 @@ def _walk_body_and_attachments(msg: EmailMessage) -> tuple[str, str, list[Attach
                 payload = part.get_payload(decode=True) or b""
             except Exception:
                 payload = b""
+            sha = hashlib.sha256(payload).hexdigest() if payload else None
             attachments.append(
                 Attachment(
                     filename=filename or "(unnamed)",
                     content_type=content_type,
                     size_bytes=len(payload),
                     inspection=inspect_attachment(filename or "", content_type, payload),
-                    sha256=hashlib.sha256(payload).hexdigest() if payload else None,
+                    sha256=sha,
                 )
             )
+            if content_type.startswith("image/") and payload:
+                images.append(InlineImage(content_type, len(payload), inline=False, sha256=sha))
+                image_payloads.append(payload)
+            continue
+
+        if content_type.startswith("image/"):
+            # An inline (cid:) image. Previously dropped entirely, which is how an email whose
+            # whole message is one picture looked empty to every rule.
+            try:
+                payload = part.get_payload(decode=True) or b""
+            except Exception:
+                payload = b""
+            if payload:
+                images.append(
+                    InlineImage(content_type, len(payload), inline=True,
+                                sha256=hashlib.sha256(payload).hexdigest())
+                )
+                image_payloads.append(payload)
             continue
 
         if content_type == "text/plain":
@@ -194,7 +254,9 @@ def _walk_body_and_attachments(msg: EmailMessage) -> tuple[str, str, list[Attach
         elif content_type == "text/html":
             body_html_parts.append(part.get_content())
 
-    return "\n".join(body_text_parts), "\n".join(body_html_parts), attachments
+    return (
+        "\n".join(body_text_parts), "\n".join(body_html_parts), attachments, images, image_payloads
+    )
 
 
 def parse_eml(raw_bytes: bytes) -> ParsedEmail:
@@ -222,7 +284,7 @@ def parse_eml(raw_bytes: bytes) -> ParsedEmail:
     # Topmost Received-SPF = the final receiver's own SPF stamp (msg.get returns the first).
     received_spf_header = msg.get("Received-SPF")
 
-    body_text, body_html, attachments = _walk_body_and_attachments(msg)
+    body_text, body_html, attachments, images, image_payloads = _walk_body_and_attachments(msg)
     # Links first, from the real parts: running the plain-text URL scan over text converted
     # from HTML would turn an anchor's visible text ("https://www.paypal.com") into a
     # phantom link.
@@ -231,6 +293,11 @@ def parse_eml(raw_bytes: bytes) -> ParsedEmail:
         # HTML-only mail: without this every text rule (urgency, credential/payment asks,
         # lure themes) saw an empty body and scored nothing.
         body_text = html_to_text(body_html)
+    # Optional OCR (off by default): the image text joins what the text rules read, after a
+    # marker. app.indicators.image_only measures the body without it.
+    ocr_text = ocr_extract_text(image_payloads)
+    if ocr_text:
+        body_text = f"{body_text}\n\n{OCR_MARKER}\n{ocr_text}" if body_text.strip() else f"{OCR_MARKER}\n{ocr_text}"
 
     return ParsedEmail(
         channel=Channel.EMAIL,
@@ -251,6 +318,9 @@ def parse_eml(raw_bytes: bytes) -> ParsedEmail:
         received_headers=received_headers,
         originating_ip_header=str(originating_ip_header) if originating_ip_header else None,
         received_spf_header=str(received_spf_header) if received_spf_header else None,
+        images=images,
+        remote_image_count=_count_remote_images(body_html),
+        ocr_text=ocr_text,
     )
 
 

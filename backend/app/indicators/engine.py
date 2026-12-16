@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.indicators import (
     account_lists,
+    advance_fee,
     account_takeover,
     ai_authored,
     attachment_risk,
@@ -14,12 +15,15 @@ from app.indicators import (
     deception,
     domain_age_heuristic,
     hidden_instruction_payload,
+    image_only,
     institutional_sender_mismatch,
     known_bad_sender,
     known_bad_urls,
     link_analysis,
     lookalike_domain,
     lure_theme,
+    origin_anomaly,
+    recipient_anomaly,
     sender_history,
     sender_mismatch,
     trusted_sender_anomaly,
@@ -51,6 +55,10 @@ _RULES: list[IndicatorRule] = [
     lure_theme.evaluate,
     institutional_sender_mismatch.evaluate,
     deception.evaluate,
+    image_only.evaluate,
+    advance_fee.evaluate,
+    origin_anomaly.evaluate,
+    recipient_anomaly.evaluate,
 ]
 
 

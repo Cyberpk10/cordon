@@ -179,6 +179,27 @@ combinations}.py`, `app/parsing/attachment_inspect.py`:
   (`domain_utils.SHARED_LINK_HOSTS`: shorteners, Drive, Dropbox, LinkedIn…) don't count, only
   exact-URL hits do: PhishTank lists bit.ly/t.co/tinyurl as whole hosts.
 
+**Image-only lures and sparse input** — `app/indicators/{image_only,advance_fee,origin_anomaly,
+recipient_anomaly,content_shape}.py`, `app/sender_baseline/domain_origin.py`, `app/analysis/content.py`,
+`app/parsing/ocr.py`. Regression for a real miss (an inline-image "FAST FUND ( BIS AID )" scam from an
+authenticated, compromised nrt@sde.dk): fixture `tests/fixtures/emails/advance_fee_image_only_bis_aid.eml`.
+- The parser keeps inline images as metadata (`Message.images`, `remote_image_count`; it used to drop them).
+- `IMAGE_ONLY_BODY` (0 pts): under 20 readable words once external-sender banners are stripped, a
+  5 KB+ image, ≤2 links. `ADVANCE_FEE_LURE` (8): one strong phrase or 2+ generic fund terms.
+  `RECIPIENT_ANOMALY`: To/Cc with a TLD not in the bundled IANA list (5); BCC-only is 0-pt evidence.
+  `AUTH_PASS_ORIGIN_ANOMALY` (10, +5 new country): authenticated mail whose origin (X-Originating-IP,
+  else earliest external hop) is in a /16 (/48) the sender DOMAIN's established, trusted history never
+  used (`SenderObservation.origin_netblock`/`sending_netblock`). No history → no finding. No ASN data.
+- None sets a verdict alone. `IMAGE_LURE_COMBINATION`: image-only + advance-fee +25 (Suspicious), +25
+  more with a corroborating signal (`combinations.CORROBORATING_IDS` or a malformed recipient; never
+  BCC). Origin anomaly also counts as a hijacked sender in `LURE_COMBINATION` and as an anomaly in
+  account takeover (advance-fee is an ATO intent).
+- `content_assessment` (`Case`, `/api/analyze`, additive on `/v1`): `insufficient` (no real content)
+  or `image_not_read` (image-only, OCR off), only on Safe; the UI shows it instead of a confident Safe.
+- `ENABLE_IMAGE_OCR` (off; `[ocr]` extra + tesseract binary): OCR text joins `body_text` after
+  `OCR_MARKER`; image-only measures the body without it. Missing engine → silently skipped.
+- Tests: `tests/unit/test_image_lure_detection.py`, `tests/integration/test_image_lure_endpoint.py`.
+
 **Detections (intrusion/UEBA) mirror the indicators pattern exactly**, one level up from a
 single email — over ingested activity `Event`s instead of a parsed email:
 

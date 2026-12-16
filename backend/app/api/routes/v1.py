@@ -232,6 +232,7 @@ def _from_existing_case(case: Case, raw_bytes: bytes, db: Session | None = None)
         )
         | _takeover_fields(case.account_takeover, case.sender_baseline)
         | (_investigation_field(db, case.account_id, case.id) if db is not None else {})
+        | {"content_assessment": case.content_assessment if case.verdict == Verdict.SAFE.value else None}
     )
 
 
@@ -246,6 +247,7 @@ def _from_pipeline_result(result: PipelineResult) -> V1AnalyzeEmailResponse:
             llm_intent_category=result.llm_intent_category,
         )
         | _takeover_fields(result.account_takeover, result.sender_baseline)
+        | {"content_assessment": result.content_assessment}
     )
 
 

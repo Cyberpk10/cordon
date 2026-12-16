@@ -98,6 +98,12 @@ mappings:
   ACCOUNT_TAKEOVER: [CC6.1, CC7.2]
   ACCOUNT_TAKEOVER_LATERAL: [CC6.1, CC7.2]
 
+  # Image-only advance-fee scams from authenticated senders (2026-12-15). IMAGE_ONLY_BODY and
+  # RECIPIENT_ANOMALY are supporting signals (0-5 points) and deliberately unmapped.
+  AUTH_PASS_ORIGIN_ANOMALY: [CC6.1, CC7.2]
+  ADVANCE_FEE_LURE: [CC2.2]
+  IMAGE_LURE_COMBINATION: [CC7.2, CC2.2]
+
   # Detection max-out Stage B — behavioral baselines with anti-poisoning.
   SENSITIVE_RESOURCE_FIRST_ACCESS: [CC6.1, CC7.2]
   BASELINE_RAMP_ANOMALY: [CC6.1, CC7.2]

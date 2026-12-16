@@ -207,6 +207,9 @@ class AnalyzeResponse(BaseModel):
     sender_ip_info: SenderIpInfo | None = None
     account_takeover: AccountTakeoverFinding | None = None
     sender_baseline: SenderBaselineSummary | None = None
+    # "insufficient" | "image_not_read": a Safe verdict with low confidence because there was
+    # little or no readable content (app.analysis.content). None otherwise.
+    content_assessment: Literal["insufficient", "image_not_read"] | None = None
 
 
 # ---- Activity-log analyzer (pasted raw CSV, reuses the intrusion-detection engine) --------
@@ -390,6 +393,8 @@ class CaseDetailResponse(BaseModel):
 
     # Points detonation findings added to `score` (additive only; see app.detonation).
     detonation_points: int = 0
+    # Low-confidence clean (app.analysis.content); only meaningful while the verdict is Safe.
+    content_assessment: Literal["insufficient", "image_not_read"] | None = None
 
     model_config = {"from_attributes": True}
 
@@ -1556,6 +1561,9 @@ class V1AnalyzeEmailResponse(BaseModel):
     # Additive. The email's links, defanged, each with an interstitial URL (a warning page that
     # needs an explicit click before it redirects). Empty for clean mail that wasn't saved.
     links: list["V1Link"] = Field(default_factory=list)
+    # Additive. "insufficient" (too little content: send the full source) or "image_not_read"
+    # (the content is an image Cordon couldn't read): a clean verdict with low confidence.
+    content_assessment: Literal["insufficient", "image_not_read"] | None = None
 
 
 class V1Link(BaseModel):

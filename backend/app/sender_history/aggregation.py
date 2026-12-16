@@ -14,6 +14,7 @@ from enum import Enum
 from app.core.config import settings
 from app.indicators.domain_utils import registrable_domain
 from app.sender_baseline.aggregation import SenderBaseline
+from app.sender_baseline.domain_origin import DomainOriginBaseline
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,9 @@ class SenderHistorySnapshot:
     account_lists: frozenset[tuple[str, str, str]] = field(default_factory=frozenset)
     # The account's live deception canaries (app.deception): lowercased decoy addresses and
     # fake credential strings, read by app.indicators.deception.
+    # Origin baseline for this email's sender DOMAIN (app.sender_baseline.domain_origin),
+    # attached by the pipeline; read by app.indicators.origin_anomaly and account_takeover.
+    domain_origin_baseline: DomainOriginBaseline | None = None
     decoy_addresses: frozenset[str] = field(default_factory=frozenset)
     canary_secrets: frozenset[str] = field(default_factory=frozenset)
 

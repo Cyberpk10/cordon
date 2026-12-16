@@ -94,6 +94,12 @@ mappings:
   ACCOUNT_TAKEOVER: [DE.AE-02, DE.CM-03]
   ACCOUNT_TAKEOVER_LATERAL: [DE.AE-02, DE.CM-03, PR.AT-01]
 
+  # Image-only advance-fee scams from authenticated senders (2026-12-15). IMAGE_ONLY_BODY and
+  # RECIPIENT_ANOMALY are supporting signals (0-5 points) and deliberately unmapped.
+  AUTH_PASS_ORIGIN_ANOMALY: [DE.AE-02, DE.CM-03]
+  ADVANCE_FEE_LURE: [PR.AT-01]
+  IMAGE_LURE_COMBINATION: [DE.AE-02, PR.AT-01]
+
   # Detection max-out Stage B — behavioral baselines with anti-poisoning. DE.AE-03
   # ("information is correlated from multiple sources") is a literal fit for a trend
   # detected across many days of history, not just a single event.
