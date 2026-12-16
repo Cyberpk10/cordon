@@ -1,4 +1,4 @@
-import { Globe2, ShieldAlert } from "lucide-react";
+import { Globe2, Server, ShieldAlert } from "lucide-react";
 import clsx from "clsx";
 import type { ActorSourceIp, IpContext } from "../../types/analysis";
 import { Badge } from "../ui";
@@ -8,6 +8,7 @@ export function locationText(ctx: IpContext): string {
   const { geo } = ctx;
   if (geo.status === "resolved" && geo.country_name) return geo.country_name;
   if (geo.status === "non_public") return "private / internal address";
+  if (geo.status === "mail_provider") return ctx.mail_provider ?? "mail provider infrastructure";
   return "location unknown";
 }
 
@@ -30,9 +31,26 @@ export function ThreatIntelBadge({ ctx }: { ctx: IpContext }) {
   );
 }
 
-/** Raw IP + country + any threat-intel label, on one wrapping line. */
+/** Raw IP + country (or, for known mail-provider infrastructure, the provider) + any
+ * threat-intel label, on one wrapping line. */
 export default function IpWithLocation({ ctx, className }: { ctx: IpContext; className?: string }) {
   const resolved = ctx.geo.status === "resolved";
+  if (ctx.mail_provider) {
+    return (
+      <span className={clsx("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
+        <span className="font-mono text-sm text-fg">{ctx.ip}</span>
+        <span aria-hidden="true" className="text-fg-muted">·</span>
+        <span
+          className="inline-flex items-center gap-1 text-sm text-fg-secondary"
+          title="Shared mail-provider servers: their location says nothing about the sender, so no country is shown."
+        >
+          <Server aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          {ctx.mail_provider}
+        </span>
+        <ThreatIntelBadge ctx={ctx} />
+      </span>
+    );
+  }
   return (
     <span className={clsx("inline-flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
       <span className="font-mono text-sm text-fg">{ctx.ip}</span>

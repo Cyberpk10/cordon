@@ -101,7 +101,7 @@ class IpGeo(BaseModel):
     `source` says where a country came from: "db-ip" (resolved from the IP by Cordon) or
     "log" (supplied by the activity log itself)."""
 
-    status: Literal["resolved", "non_public", "unknown"]
+    status: Literal["resolved", "non_public", "unknown", "mail_provider"]
     country_code: str | None = None
     country_name: str | None = None
     source: Literal["db-ip", "log"] | None = None
@@ -118,6 +118,11 @@ class IpContext(BaseModel):
     ip: str
     geo: IpGeo
     threat_intel: IpThreatIntel | None = None
+    # Email sender-IP display only: the IP is a known mail provider's shared infrastructure
+    # (app.geo.mail_providers), e.g. "Microsoft 365 mail infrastructure". When set, the country
+    # is suppressed (geo.status == "mail_provider"): it would describe the provider's server,
+    # not the sender. Display only; never scored.
+    mail_provider: str | None = None
 
 
 class ActorSourceIp(IpContext):

@@ -51,8 +51,9 @@ export interface FrameworkControlRef {
 // ---- Source IP + country (display-only; never affects a score) --------------------------
 
 export interface IpGeo {
-  /** "resolved" = country known; "non_public" = private/reserved space; "unknown" = no country. */
-  status: "resolved" | "non_public" | "unknown";
+  /** "resolved" = country known; "non_public" = private/reserved space; "unknown" = no country;
+   * "mail_provider" = a known mail provider's shared infrastructure (country deliberately omitted). */
+  status: "resolved" | "non_public" | "unknown" | "mail_provider";
   country_code: string | null;
   country_name: string | null;
   /** "db-ip" = resolved by Cordon from the IP; "log" = supplied by the activity log itself. */
@@ -70,6 +71,8 @@ export interface IpContext {
   ip: string;
   geo: IpGeo;
   threat_intel: IpThreatIntel | null;
+  /** Email sender-IP fields only, e.g. "Microsoft 365 mail infrastructure". */
+  mail_provider?: string | null;
 }
 
 export interface ActorSourceIp extends IpContext {

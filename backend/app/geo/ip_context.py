@@ -10,6 +10,7 @@ import ipaddress
 from app.core.config import settings
 from app.geo.countries import COUNTRY_NAMES
 from app.geo.lookup import GeoDataset, lookup_country
+from app.geo.mail_providers import mail_provider_for
 from app.models.schemas import IpContext, IpGeo, IpThreatIntel
 from app.threat_intel.loader import ThreatIntelSnapshot, match_ip
 
@@ -48,12 +49,17 @@ def describe_ip(
     log_country: str | None = None,
     dataset: GeoDataset | None = None,
     snapshot: ThreatIntelSnapshot | None = None,
+    label_mail_provider: bool = False,
 ) -> IpContext | None:
     """None if `ip` is empty or not a valid IP address.
 
     `log_country` is a country the source log itself supplied (activity events). When present
     it's shown as-is, labeled source="log", because that's what detections actually use. The
-    DB-IP lookup only fills in when the log gave none; it never overrides log data."""
+    DB-IP lookup only fills in when the log gave none; it never overrides log data.
+
+    `label_mail_provider` (the email sender-IP panel only): an IP in a known mail provider's
+    range gets that provider's label and no country, since netblock geolocation of shared
+    cloud mail infrastructure is unreliable and misleading."""
     if not ip:
         return None
     cleaned = ip.strip().strip("[]")
@@ -61,6 +67,15 @@ def describe_ip(
         ipaddress.ip_address(cleaned)
     except ValueError:
         return None
+
+    provider = mail_provider_for(cleaned) if label_mail_provider else None
+    if provider:
+        return IpContext(
+            ip=cleaned,
+            geo=IpGeo(status="mail_provider"),
+            threat_intel=threat_intel_for_ip(cleaned, snapshot),
+            mail_provider=provider,
+        )
 
     if log_country and log_country.strip():
         supplied = log_country.strip()
