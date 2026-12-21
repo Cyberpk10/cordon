@@ -67,3 +67,32 @@ def send_alert_email(db: Session, account_id: uuid.UUID, *, subject: str, text: 
         log.warning("alert email failed: HTTP %s", resp.status_code)
         return AlertResult("error", len(to))
     return AlertResult("sent", len(to))
+
+
+def send_user_email(to_address: str, *, subject: str, text: str) -> AlertResult:
+    """One plain-text email to one address (password reset, etc.), same Mailgun credentials and
+    same never-raises, degrade-to-dry-run contract as send_alert_email. The body can carry a
+    secret link, so it is never logged; only the outcome is."""
+    if not alert_email_configured():
+        log.info("user email (dry run, Mailgun not configured): %s", subject)
+        return AlertResult("dry_run", 1)
+    try:
+        resp = httpx.post(
+            f"{settings.mailgun_api_base_url}/{settings.alert_sending_domain}/messages",
+            auth=("api", settings.mailgun_api_key),
+            data={
+                "from": f"Cordon <no-reply@{settings.alert_sending_domain}>",
+                "to": to_address,
+                "subject": subject,
+                "text": text,
+                "o:tag": "cordon-account",
+            },
+            timeout=settings.mailgun_send_timeout_seconds,
+        )
+    except httpx.HTTPError as exc:
+        log.warning("user email failed: %s", exc.__class__.__name__)
+        return AlertResult("error", 1)
+    if resp.status_code >= 300:
+        log.warning("user email failed: HTTP %s", resp.status_code)
+        return AlertResult("error", 1)
+    return AlertResult("sent", 1)

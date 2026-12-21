@@ -19,6 +19,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.audit_log import log_event
 from app.auth.dependencies import get_current_user, require_admin
 from app.autonomy.connector_factory import get_connector_for_account
@@ -47,7 +48,7 @@ router = APIRouter(prefix="/api/autonomy", tags=["autonomy"])
 
 
 def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 def _to_policy_response(row: AutonomyPolicy) -> AutonomyPolicyResponse:

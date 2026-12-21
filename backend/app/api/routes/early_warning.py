@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.audit_log import log_event
 from app.auth.dependencies import get_current_user
 from app.core.time import to_naive_utc
@@ -37,7 +38,7 @@ router = APIRouter(prefix="/api/early-warnings", tags=["early-warnings"])
 
 
 def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 # Bounds the per-alert read: enough history to show the actor's real IP spread without letting

@@ -55,6 +55,24 @@ class Settings:
         default_factory=lambda: _env_bool("ENABLE_DEV_AUTOLOGIN", False)
     )
 
+    # Security fix: the password-reset response used to carry the reset link (and the invite
+    # response the invite link) because email delivery was stubbed. Returning a reset link to
+    # the caller is an unauthenticated account takeover, so it is now OFF by default and is
+    # structurally refused when ENVIRONMENT=production no matter what this is set to (see
+    # app.auth.links.expose_reset_link). Local dev that wants the link in the response (the
+    # frontend's forgot-password screen uses it) sets EXPOSE_AUTH_LINKS=true.
+    expose_auth_links: bool = field(
+        default_factory=lambda: _env_bool("EXPOSE_AUTH_LINKS", False)
+    )
+
+    # How many reverse proxies sit in front of the app and append to X-Forwarded-For (Render's
+    # edge = 1). The client IP is the Nth entry from the RIGHT of that header, the one a
+    # trusted proxy wrote; everything to its left is client-supplied and spoofable. See
+    # app.core.client_ip. Verify on a real deployment before relying on it.
+    trusted_proxy_hops: int = field(
+        default_factory=lambda: max(1, int(os.environ.get("TRUSTED_PROXY_HOPS", "1")))
+    )
+
     # Comma-separated allowed CORS origins, e.g. the deployed Vercel URL in production. Falls
     # back to the local Vite dev server origins when unset, so local dev is unaffected.
     cors_origins: list[str] = field(

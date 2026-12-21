@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.audit_log import log_event
 from app.auth.dependencies import get_current_user, require_admin
 from app.auth.rate_limit import limiter
@@ -79,7 +80,7 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@([^@\s]+\.[^@\s]+)$")
 
 
 def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 def _normalize_domain(raw: str) -> str:

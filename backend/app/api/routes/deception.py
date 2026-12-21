@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.dependencies import get_current_user, require_admin
 from app.db.models import Canary, MailboxRemediationPolicy, User
 from app.db.session import get_db
@@ -33,7 +34,7 @@ class MintRequest(BaseModel):
 
 
 def _ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 def _own(db: Session, canary_id: UUID, user: User) -> Canary:
