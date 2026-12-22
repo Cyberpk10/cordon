@@ -7,6 +7,7 @@ export const NAV_LINKS = [
   { label: "Capabilities", href: "/capabilities", route: true },
   { label: "Try It", href: "/#playground" },
   { label: "Why Cordon", href: "/#why-aegis" },
+  { label: "Pricing", href: "/pricing", route: true },
   { label: "Security", href: "/security", route: true },
   { label: "About", href: "/#about-founder", route: true },
 ] as const;

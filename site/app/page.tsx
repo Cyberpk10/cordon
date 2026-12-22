@@ -1,6 +1,7 @@
 import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
 import FrameworkBar from "@/components/FrameworkBar";
+import CaseForCordon from "@/components/CaseForCordon";
 import VideoDemo from "@/components/VideoDemo";
 import EmailPlayground from "@/components/EmailPlayground";
 import StatStrip from "@/components/StatStrip";
@@ -25,6 +26,7 @@ export default function Home() {
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         <Hero />
         <FrameworkBar />
+        <CaseForCordon />
         <VideoDemo hasWalkthroughVideo={screenshots.walkthroughVideo} />
         <EmailPlayground />
         <StatStrip />

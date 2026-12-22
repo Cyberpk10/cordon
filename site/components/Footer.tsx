@@ -15,6 +15,7 @@ const PLATFORM_LINKS = [
 const COMPANY_LINKS = [
   { label: "About", href: "/#about-founder" },
   { label: "Try It", href: "/#playground" },
+  { label: "Pricing", href: "/pricing" },
   { label: "Design Partner", href: "/#design-partner" },
 ];
 
