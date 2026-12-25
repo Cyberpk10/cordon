@@ -69,6 +69,14 @@ def _deterministic_dev_autologin_settings(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _deterministic_auth_link_settings(monkeypatch):
+    """Existing auth tests read reset_link out of the response, which is dev-only behavior
+    (EXPOSE_AUTH_LINKS). Pin it on here for the suite; tests/security/test_reset_link_not_exposed.py
+    covers the default-off and production-off behavior explicitly."""
+    monkeypatch.setattr(settings, "expose_auth_links", True)
+
+
+@pytest.fixture(autouse=True)
 def _deterministic_ml_settings(monkeypatch):
     """Pin the shared settings singleton to the offline default (ML classifier off) for every
     test — exact mirror of _deterministic_llm_settings above. Also clears app.ml.classifier's

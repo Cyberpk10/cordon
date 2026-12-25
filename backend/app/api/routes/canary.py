@@ -16,6 +16,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.rate_limit import limiter
 from app.core.config import settings
 from app.db.session import get_db
@@ -48,7 +49,7 @@ def trip(request: Request, token: str, background: BackgroundTasks, db: Session 
     try:
         alert = record_http_trip(
             db, token,
-            ip=request.client.host if request.client else None,
+            ip=client_ip(request),
             forwarded_for=request.headers.get("x-forwarded-for"),
             user_agent=request.headers.get("user-agent"),
             referer=request.headers.get("referer"),

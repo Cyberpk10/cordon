@@ -62,6 +62,18 @@ export default function App() {
     if (window.location.pathname === "/accept-invite") {
       return <InviteAcceptScreen />;
     }
+    if (window.location.pathname === "/reset-password") {
+      const resetToken = new URLSearchParams(window.location.search).get("token") ?? undefined;
+      return (
+        <ForgotPasswordScreen
+          initialToken={resetToken}
+          onBackToLogin={() => {
+            window.history.replaceState(null, "", "/");
+            setAuthScreen("login");
+          }}
+        />
+      );
+    }
     if (window.location.pathname === "/dev-login") {
       return <DevLoginScreen />;
     }

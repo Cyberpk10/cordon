@@ -7,6 +7,8 @@ import { Button } from "../components/ui";
 
 interface ForgotPasswordScreenProps {
   onBackToLogin: () => void;
+  /** Token from an emailed /reset-password?token=... link: skips straight to choosing a new password. */
+  initialToken?: string;
 }
 
 const MIN_PASSWORD_LENGTH = 12;
@@ -19,11 +21,11 @@ function extractToken(resetLink: string): string | null {
   }
 }
 
-export default function ForgotPasswordScreen({ onBackToLogin }: ForgotPasswordScreenProps) {
-  const [step, setStep] = useState<"request" | "confirm" | "done">("request");
+export default function ForgotPasswordScreen({ onBackToLogin, initialToken }: ForgotPasswordScreenProps) {
+  const [step, setStep] = useState<"request" | "confirm" | "done">(initialToken ? "confirm" : "request");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(initialToken ?? "");
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -35,8 +37,8 @@ export default function ForgotPasswordScreen({ onBackToLogin }: ForgotPasswordSc
     try {
       const response = await requestPasswordReset(email);
       setMessage(response.message);
-      // Stubbed email delivery (no real inbox to check yet) — the link is handed back
-      // directly, only ever when the account actually exists. See backend/app/api/routes/auth.py.
+      // The link is emailed. It is only echoed back here in local development
+      // (EXPOSE_AUTH_LINKS=true, never in production). See backend/app/api/routes/auth.py.
       if (response.reset_link) {
         const extracted = extractToken(response.reset_link);
         if (extracted) setToken(extracted);
@@ -116,7 +118,7 @@ export default function ForgotPasswordScreen({ onBackToLogin }: ForgotPasswordSc
   return (
     <AuthLayout
       title="Reset your password"
-      subtitle="Enter your email and we'll generate a reset link."
+      subtitle="Enter your email and we'll send you a reset link."
       footer={
         <Button variant="link" onClick={onBackToLogin}>
           Back to sign in

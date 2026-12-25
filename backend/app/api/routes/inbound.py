@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.deception.service import after_case_saved as deception_after_case_saved
 from app.detonation.service import after_case_saved as detonation_after_case_saved
 from app.analysis.email_pipeline import run_email_pipeline
@@ -53,7 +54,7 @@ _RECIPIENT_RE = re.compile(r"^pilot-([a-z0-9]+)@", re.IGNORECASE)
 
 
 def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 def _resolve_account(db: Session, recipient: str) -> Account | None:

@@ -12,11 +12,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.client_ip import client_ip
 from app.auth.audit_log import log_event
 from app.auth.dependencies import get_current_user, require_admin
+from app.auth.links import expose_reset_link
 from app.auth.rate_limit import AUTH_RATE_LIMIT, limiter
 from app.auth.security import (
     create_access_token,
@@ -31,6 +33,7 @@ from app.core.config import settings
 from app.core.time import to_naive_utc
 from app.db.models import Account, Invite, PasswordResetToken, RefreshToken, User
 from app.db.session import get_db
+from app.notify.alert_email import send_user_email
 from app.models.schemas import (
     InviteAcceptRequest,
     InviteRequest,
@@ -56,7 +59,7 @@ _GENERIC_LOGIN_ERROR = "Invalid email or password."
 
 
 def _client_ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    return client_ip(request)
 
 
 def _forwarding_address(account: Account) -> str:
@@ -403,7 +406,10 @@ async def accept_invite(
 @router.post("/password-reset/request", response_model=PasswordResetRequestResponse)
 @limiter.limit(AUTH_RATE_LIMIT)
 async def request_password_reset(
-    request: Request, body: PasswordResetRequestRequest, db: Session = Depends(get_db)
+    request: Request,
+    body: PasswordResetRequestRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
 ) -> PasswordResetRequestResponse:
     email = body.email.strip().lower()
     user = db.query(User).filter(User.email == email).first()
@@ -411,7 +417,7 @@ async def request_password_reset(
     # Always the same generic response regardless of whether the email exists —
     # otherwise this endpoint becomes a user-enumeration oracle.
     generic = PasswordResetRequestResponse(
-        message="If that email is registered, a password reset link has been generated."
+        message="If that email is registered, we've sent a password reset link to it."
     )
     if user is None or not user.is_active:
         return generic
@@ -433,8 +439,25 @@ async def request_password_reset(
     )
     db.commit()
 
-    # Stubbed email delivery (M8 Stage 2) — see app/db/models.py::PasswordResetToken.
-    generic.reset_link = f"/reset-password?token={raw_token}"
+    # The link goes to the account's own inbox, never back to whoever made this request: echoing
+    # it would let anyone who knows an email address take over that account. It is only returned
+    # in the response for local development (EXPOSE_AUTH_LINKS=true), and never in production —
+    # see app.auth.links.
+    reset_path = f"/reset-password?token={raw_token}"
+    # Background task: the send is a blocking HTTP call, and doing it inline would make "this
+    # email exists" measurably slower than "it doesn't" (an enumeration side channel).
+    background_tasks.add_task(
+        send_user_email,
+        user.email,
+        subject="Reset your Cordon password",
+        text=(
+            "Someone asked to reset the password for this Cordon account.\n\n"
+            f"Reset it here (valid for 1 hour): {settings.app_base_url}{reset_path}\n\n"
+            "If this wasn't you, ignore this email. Your password has not changed."
+        ),
+    )
+    if expose_reset_link():
+        generic.reset_link = reset_path
     return generic
 
 
