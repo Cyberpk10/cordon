@@ -9,7 +9,6 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.responses import JSONResponse, Response
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
@@ -52,7 +51,7 @@ from app.api.routes.takedown import router as takedown_router
 from app.api.routes.threat_level import router as threat_level_router
 from app.api.routes.v1 import router as v1_router
 from app.api.routes.vendor_domains import router as vendor_domains_router
-from app.auth.rate_limit import limiter
+from app.auth.rate_limit import TOO_MANY_REQUESTS_DETAIL, limiter, retry_after_seconds
 from app.core.body_limit import MaxBodySizeMiddleware
 from app.core.config import settings
 from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers
@@ -99,11 +98,20 @@ async def lifespan(app: FastAPI):
 
 
 def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
-    """slowapi's default 429 names the limit; the public canary endpoint answers with a bare
-    429 instead, so it reveals nothing about itself."""
+    """slowapi's default 429 names the limit. Every 429 here carries one fixed body and a
+    Retry-After instead; the public canary endpoint answers with a bare 429, so it reveals
+    nothing about itself."""
     if request.url.path.startswith("/v1/canary/"):
         return Response(status_code=429, headers={"Cache-Control": "no-store", "Retry-After": "60"})
-    return _rate_limit_exceeded_handler(request, exc)
+    retry_after = 60
+    current = getattr(request.state, "view_rate_limit", None)
+    if current is not None:
+        retry_after = retry_after_seconds(current[0], *current[1])
+    return JSONResponse(
+        status_code=429,
+        content={"detail": TOO_MANY_REQUESTS_DETAIL},
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 def create_app() -> FastAPI:
@@ -131,11 +139,10 @@ def create_app() -> FastAPI:
         openapi_url=None if is_production else "/openapi.json",
     )
 
-    # Rate limiting (M8 Stage 2, expanded in the Stage 5 hardening pass) — only
-    # app.api.routes.auth's login/signup/refresh/password-reset/invite-accept endpoints
-    # actually apply @limiter.limit(...); everything else is unaffected. In-memory storage,
-    # see app.auth.rate_limit for why that's the right choice for the current single-instance
-    # deployment.
+    # Rate limiting: per real client IP (app.core.client_ip) on the auth endpoints, per API
+    # key on the /v1 key routes, and per IP for failed API-key auth (app.auth.api_keys).
+    # In-memory storage, see app.auth.rate_limit for why that's right for the current
+    # single-instance deployment.
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
     app.add_middleware(SlowAPIMiddleware)

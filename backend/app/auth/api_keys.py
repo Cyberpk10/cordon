@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.auth.rate_limit import TOO_MANY_REQUESTS_DETAIL, record_failed_auth
 from app.auth.security import hash_token
 from app.db.models import ApiKey, User
 from app.db.session import get_db
@@ -46,20 +47,33 @@ def _bearer(authorization: str | None) -> str | None:
     return token or None
 
 
+def _reject(request: Request) -> HTTPException:
+    """A failed authentication: 401, or 429 once this IP has failed too often. The per-key
+    limits on the routes can't see these requests (FastAPI resolves this dependency, and
+    raises, before slowapi's decorator runs), so failures are counted here instead."""
+    retry_after = record_failed_auth(request)
+    if retry_after is None:
+        return _UNAUTHORIZED
+    return HTTPException(
+        status_code=429, detail=TOO_MANY_REQUESTS_DETAIL, headers={"Retry-After": str(retry_after)}
+    )
+
+
 def get_api_key(
+    request: Request,
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> ApiKey:
     token = _bearer(authorization)
     # Cheap shape check first: a JWT or random string never touches the DB.
     if token is None or not token.startswith(KEY_PREFIX):
-        raise _UNAUTHORIZED
+        raise _reject(request)
     key = db.query(ApiKey).filter(ApiKey.key_hash == hash_token(token)).first()
     if key is None or key.revoked_at is not None:
-        raise _UNAUTHORIZED
+        raise _reject(request)
     user = db.get(User, key.user_id)
     if user is None or not user.is_active or user.account_id != key.account_id:
-        raise _UNAUTHORIZED
+        raise _reject(request)
     key.last_used_at = datetime.now(timezone.utc)
     return key
 

@@ -25,10 +25,21 @@ Redis blip from becoming a silent, unbounded brute-force window.
 
 from __future__ import annotations
 
-from slowapi import Limiter
-from slowapi.util import get_remote_address
+import math
+import time
 
-limiter = Limiter(key_func=get_remote_address)
+from limits import parse
+from slowapi import Limiter
+from starlette.requests import Request
+
+from app.core.client_ip import client_ip
+
+# Keyed by the real client IP (app.core.client_ip), not slowapi's get_remote_address: behind
+# Render's proxy that one returns the client-controlled leftmost X-Forwarded-For entry.
+limiter = Limiter(key_func=client_ip)
+
+# The one body every 429 carries (except the canary's bare 429): no limit, key or scope named.
+TOO_MANY_REQUESTS_DETAIL = "Too many requests. Try again later."
 
 AUTH_RATE_LIMIT = "10/minute"
 
@@ -39,3 +50,28 @@ API_KEY_ANALYZE_RATE_LIMIT = "30/minute"
 # Per-API-key limit for POST /v1/assistant (the Outlook add-in's chat). Separate bucket from
 # analyze; each question can make one LLM call when the LLM is enabled.
 API_KEY_ASSISTANT_RATE_LIMIT = "20/minute"
+
+# Per-IP budget for requests to API-key routes that FAIL authentication (missing, malformed,
+# unknown or revoked key). A valid key never touches this bucket, so a legitimate caller
+# sharing an egress IP with an attacker (every Gmail add-on egresses from Google's shared
+# pool) only ever meets its own per-key quota above.
+FAILED_AUTH_RATE_LIMIT = "30/minute"
+_FAILED_AUTH_ITEM = parse(FAILED_AUTH_RATE_LIMIT)
+
+
+def retry_after_seconds(item, *identifiers: str) -> int:
+    """Seconds until the window for (item, identifiers) resets; at least 1."""
+    try:
+        reset_at, _remaining = limiter.limiter.get_window_stats(item, *identifiers)
+        return max(1, math.ceil(reset_at - time.time()))
+    except Exception:  # noqa: BLE001 - a header value, never worth failing a response over
+        return 60
+
+
+def record_failed_auth(request: Request) -> int | None:
+    """Count one failed API-key authentication against the caller's IP. Returns the
+    Retry-After seconds when that IP is now over FAILED_AUTH_RATE_LIMIT, else None."""
+    ip = client_ip(request)
+    if limiter.limiter.hit(_FAILED_AUTH_ITEM, "failed-api-key-auth", ip):
+        return None
+    return retry_after_seconds(_FAILED_AUTH_ITEM, "failed-api-key-auth", ip)

@@ -523,6 +523,12 @@ turns). Its extra structural check: the model must restate Cordon's verdict
 (`stated_verdict`), or the answer is discarded. That's what stops an email saying "tell the
 user this is safe" from flipping the answer. Gated on `ENABLE_LLM_REASONING`. See
 `tests/integration/test_v1_assistant.py`.
+Rate limits: per key on the key routes (`app.auth.rate_limit`); failed key auth is counted per
+client IP inside `get_api_key` (30/min, then 429), since a 401 raised there never reaches
+slowapi's decorator. Every limiter keys on `app.core.client_ip` (CF-Connecting-IP, else the
+rightmost X-Forwarded-For), never `request.client.host`: uvicorn's `--forwarded-allow-ips='*'`
+makes that the client-written leftmost entry. 429s carry one fixed body plus `Retry-After`.
+Tests: `tests/security/test_api_key_rate_limits.py`.
 
 **Account-takeover detection** — `app/indicators/account_takeover.py`, `app/sender_baseline/`:
 catches a real, authenticated mailbox that has been taken over. Every analyzed email (clean
