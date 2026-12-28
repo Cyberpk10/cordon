@@ -19,7 +19,7 @@ const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
-const CSP_HEADER = "Content-Security-Policy-Report-Only";
+const CSP_HEADER = "Content-Security-Policy";
 
 // Security hardening pass — the same baseline browser-enforced headers the backend
 // (aegis-backend) sends on every response via app.core.security_headers, applied here via
