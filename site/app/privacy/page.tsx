@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     "What information Cordon collects, how we use it, and the choices you have.",
 };
 
-const CONTACT_MAILTO = "mailto:paakowansah@icloud.com";
+const CONTACT_MAILTO = "mailto:pk@cordoncybersec.us";
 
 const SUB_PROCESSORS = [
   { name: "Anthropic", purpose: "AI analysis (the analyst narrative)." },
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
                 The Service is provided by Cordon Cybersecurity, based in Tulsa, Oklahoma and
                 Dallas, Texas, USA. For privacy questions, contact us at{" "}
                 <a href={CONTACT_MAILTO} className="link">
-                  paakowansah@icloud.com
+                  pk@cordoncybersec.us
                 </a>
                 .
               </P>
@@ -197,7 +197,7 @@ export default function PrivacyPage() {
                 port your personal information, to object to or restrict certain processing, and
                 to withdraw consent. To exercise any of these, contact us at{" "}
                 <a href={CONTACT_MAILTO} className="link">
-                  paakowansah@icloud.com
+                  pk@cordoncybersec.us
                 </a>
                 . We will respond consistent with applicable law (including GDPR and CCPA/CPRA
                 where they apply). Where your organization is our customer, we may direct certain
@@ -230,7 +230,7 @@ export default function PrivacyPage() {
               <P>
                 Questions about this Policy or your data:{" "}
                 <a href={CONTACT_MAILTO} className="link">
-                  paakowansah@icloud.com
+                  pk@cordoncybersec.us
                 </a>
                 . Cordon Cybersecurity, Tulsa, Oklahoma and Dallas, Texas, USA.
               </P>

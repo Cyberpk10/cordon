@@ -1,7 +1,7 @@
 import Reveal from "@/components/motion/Reveal";
 
 const DEMO_MAILTO =
-  "mailto:paakowansah@icloud.com?subject=Cordon%20design-partner%20demo";
+  "mailto:pk@cordoncybersec.us?subject=Cordon%20design-partner%20demo";
 
 export default function FinalCta() {
   return (

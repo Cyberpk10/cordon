@@ -81,10 +81,10 @@ export default function Footer() {
             <ul className="mt-4 space-y-3 text-sm text-fg-secondary">
               <li>
                 <a
-                  href="mailto:paakowansah@icloud.com"
+                  href="mailto:pk@cordoncybersec.us"
                   className="transition-colors hover:text-fg"
                 >
-                  paakowansah@icloud.com
+                  pk@cordoncybersec.us
                 </a>
               </li>
               <li>Tulsa, OK</li>

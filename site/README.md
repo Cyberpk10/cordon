@@ -53,4 +53,4 @@ production deploy once you're happy with a preview.
 
 ## Contact
 
-Paa Ekow Ansah (PK) · paakowansah@icloud.com
+Paa Ekow Ansah (PK) · pk@cordoncybersec.us

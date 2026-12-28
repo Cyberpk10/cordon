@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 const CONTACT_MAILTO =
-  "mailto:paakowansah@icloud.com?subject=Cordon%20Enterprise%20inquiry";
+  "mailto:pk@cordoncybersec.us?subject=Cordon%20Enterprise%20inquiry";
 
 type Feature = { label: string; earlyAccess?: boolean };
 type Plan = {

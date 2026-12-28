@@ -12,4 +12,4 @@ export const NAV_LINKS = [
   { label: "About", href: "/#about-founder", route: true },
 ] as const;
 
-export const DEMO_MAILTO = "mailto:paakowansah@icloud.com?subject=Cordon%20demo%20request";
+export const DEMO_MAILTO = "mailto:pk@cordoncybersec.us?subject=Cordon%20demo%20request";
