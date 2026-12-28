@@ -838,7 +838,7 @@ class Settings:
     # absolute base for those links (the add-on and notice emails need a full URL).
     public_api_base_url: str = field(
         default_factory=lambda: os.environ.get(
-            "PUBLIC_API_BASE_URL", "https://aegis-backend-zbcr.onrender.com"
+            "PUBLIC_API_BASE_URL", "https://api.cordoncybersec.us"
         ).rstrip("/")
     )
     link_token_ttl_days: int = field(default_factory=lambda: int(os.environ.get("LINK_TOKEN_TTL_DAYS", "30")))

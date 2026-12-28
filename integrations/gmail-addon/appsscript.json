@@ -18,6 +18,7 @@
     "https://www.googleapis.com/auth/gmail.modify"
   ],
   "urlFetchWhitelist": [
+    "https://api.cordoncybersec.us/",
     "https://aegis-backend-zbcr.onrender.com/"
   ],
   "addOns": {
@@ -31,6 +32,7 @@
       "useLocaleFromApp": true,
       "openLinkUrlPrefixes": [
         "https://app.cordoncybersec.us/",
+        "https://api.cordoncybersec.us/r/",
         "https://aegis-backend-zbcr.onrender.com/r/"
       ],
       "homepageTrigger": {

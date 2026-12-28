@@ -21,6 +21,7 @@
   <SupportUrl DefaultValue="https://app.cordoncybersec.us"/>
   <AppDomains>
     <AppDomain>https://app.cordoncybersec.us</AppDomain>
+    <AppDomain>https://api.cordoncybersec.us</AppDomain>
     <AppDomain>https://aegis-backend-zbcr.onrender.com</AppDomain>
   </AppDomains>
   <Hosts>

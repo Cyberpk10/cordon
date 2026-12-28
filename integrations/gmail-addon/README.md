@@ -41,11 +41,12 @@ on any result card always makes a fresh call.
    - Open `Code.gs` and replace its contents with this folder's `Code.gs`.
 4. Save the project (Ctrl/Cmd+S).
 
-If your Cordon backend is not the production one (`https://aegis-backend-zbcr.onrender.com`),
+If your Cordon backend is not the production one (`https://api.cordoncybersec.us`),
 change it in **both** places, or Google blocks the request:
 - `CORDON_API_BASE` at the top of `Code.gs`
 - `urlFetchWhitelist` in `appsscript.json` (keep the trailing `/`)
 - the backend entry in `openLinkUrlPrefixes` in `appsscript.json` (it ends in `/r/`)
+- `CORDON_INTERSTITIAL_BASES` in `Code.gs` (hosts whose `/r/` links get an "Open safely" button)
 
 ## 3. Install it for yourself (test deployment)
 
@@ -133,7 +134,7 @@ specific card:
 ## API contract (for reference)
 
 ```
-POST https://aegis-backend-zbcr.onrender.com/v1/analyze/email
+POST https://api.cordoncybersec.us/v1/analyze/email
 Authorization: Bearer cdn_...
 Content-Type: application/json
 

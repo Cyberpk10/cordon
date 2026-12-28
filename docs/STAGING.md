@@ -18,7 +18,7 @@ is shared with production, and pushing to `staging` never affects `main`'s deplo
 | Database (Render Postgres) | `aegis-db` (`basic_256mb`) | `cordon-staging-db` (`basic_256mb`, persistent) |
 | Frontend (Vercel) | `aegis-frontend` | `cordon-staging` |
 | Git branch | `main` | `staging` |
-| Backend URL | `https://aegis-backend-zbcr.onrender.com` | `https://cordon-staging-backend.onrender.com` |
+| Backend URL | `https://api.cordoncybersec.us` (Render service `aegis-backend-zbcr.onrender.com`) | `https://cordon-staging-backend.onrender.com` |
 | Frontend URL | `https://aegis-frontend-rouge.vercel.app` | `https://cordon-staging.vercel.app` |
 
 Staging's `ENVIRONMENT` env var is `staging` (vs. production's `production`) — purely an

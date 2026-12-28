@@ -18,7 +18,11 @@
  */
 
 // Must match urlFetchWhitelist in appsscript.json.
-var CORDON_API_BASE = 'https://aegis-backend-zbcr.onrender.com';
+var CORDON_API_BASE = 'https://api.cordoncybersec.us';
+// Hosts whose /r/ warning-page links get an "Open safely" button. The old Render hostname
+// stays accepted so links minted before the api.cordoncybersec.us cutover keep working.
+// Each must also be in openLinkUrlPrefixes in appsscript.json.
+var CORDON_INTERSTITIAL_BASES = [CORDON_API_BASE, 'https://aegis-backend-zbcr.onrender.com'];
 var CORDON_APP_URL = 'https://app.cordoncybersec.us';
 var API_KEY_PROPERTY = 'CORDON_API_KEY';
 // Only suspicious/malicious results are saved as Cases (see /v1/analyze/email "persist").
@@ -291,7 +295,9 @@ function buildResultCard_(r) {
     var linkSection = CardService.newCardSection().setHeader('Links in this email');
     links.forEach(function (l) {
       var w = CardService.newDecoratedText().setText(escape_(l.defanged)).setWrapText(true);
-      if (l.interstitial_url && l.interstitial_url.indexOf(CORDON_API_BASE + '/r/') === 0) {
+      if (l.interstitial_url && CORDON_INTERSTITIAL_BASES.some(function (b) {
+        return l.interstitial_url.indexOf(b + '/r/') === 0;
+      })) {
         w.setButton(CardService.newTextButton().setText('Open safely')
           .setOpenLink(CardService.newOpenLink().setUrl(l.interstitial_url)));
       }

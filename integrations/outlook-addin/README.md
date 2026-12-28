@@ -89,14 +89,14 @@ read. Without 1.8, it falls back to From/To/Subject only.
 ## API contracts
 
 ```
-POST https://aegis-backend-zbcr.onrender.com/v1/analyze/email
+POST https://api.cordoncybersec.us/v1/analyze/email
 Authorization: Bearer cdn_...
 { "raw_email": "<RFC-822>", "persist": "if_not_clean" }
 → { "verdict", "score", "category", "summary", "top_indicators", "auth": {spf,dkim,dmarc}, "frameworks" }
 ```
 
 ```
-POST https://aegis-backend-zbcr.onrender.com/v1/assistant
+POST https://api.cordoncybersec.us/v1/assistant
 Authorization: Bearer cdn_...
 { "raw_email": "<RFC-822>", "question": "Is this phishing?",
   "history": [ { "role": "user" | "assistant", "content": "..." } ] }   // up to 20 turns

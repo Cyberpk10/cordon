@@ -7,10 +7,13 @@ import type {
 } from "../types/auth";
 import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "../auth/tokenStore";
 
-// Empty by default (unset) so every relative /api/... URL below is unchanged in local dev —
-// Vite's dev-server proxy (vite.config.ts) still handles it. In production, set
-// VITE_API_BASE_URL to the deployed backend's origin. Mirrors api/client.ts exactly.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+// VITE_API_BASE_URL wins when set (an empty string means same-origin relative URLs). Unset,
+// local dev stays relative so Vite's dev-server proxy (vite.config.ts) handles /api/..., and a
+// production build defaults to the backend's own domain. Keep the app's CSP connect-src
+// (vercel.json) in step with this origin.
+export const DEFAULT_PRODUCTION_API_BASE_URL = "https://api.cordoncybersec.us";
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "" : DEFAULT_PRODUCTION_API_BASE_URL);
 
 export class AuthError extends Error {
   status: number;

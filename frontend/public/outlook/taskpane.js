@@ -15,7 +15,7 @@
   // Local dev (Vite on localhost) proxies /v1 to the local backend; everything else uses prod.
   var API_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
     ? ""
-    : "https://aegis-backend-zbcr.onrender.com";
+    : "https://api.cordoncybersec.us";
   var KEY_SETTING = "cordonApiKey";
   var HISTORY_LIMIT = 20;
   var STARTERS = ["Is this phishing?", "Why did it get this rating?", "What should I do?", "Is the sender safe?"];
