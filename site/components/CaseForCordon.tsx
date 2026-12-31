@@ -5,10 +5,10 @@ import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
 // Industry figures only: none of these describe Cordon's own performance.
 const STATS: { value: string; unit?: string; line: string; source?: string }[] = [
-  { value: "60%", line: "of breaches involve the human element, most often email." },
-  { value: "16%", line: "phishing is the #1 way attackers break in." },
+  { value: "60%", line: "of breaches involve the human element, most often email.", source: "Verizon DBIR, 2025" },
+  { value: "16%", line: "of breaches start with phishing — the top initial attack vector.", source: "IBM, 2025" },
   { value: "$4.44M", line: "average cost of a data breach ($10.22M in the US).", source: "IBM, 2025" },
-  { value: "254", unit: "days", line: "average time a phishing breach goes undetected and uncontained." },
+  { value: "241", unit: "days", line: "average time to identify and contain a breach.", source: "IBM, 2025" },
   { value: "$2.77B", line: "lost to business email compromise in a single year.", source: "FBI IC3, 2024" },
 ];
 
@@ -21,7 +21,7 @@ const RESPONSES = [
   {
     icon: Timer,
     title: "Acts in minutes, not months.",
-    body: "Industry average dwell time is 254 days. On connected Gmail, Cordon checks new mail every few minutes and quarantines a confirmed threat on its next pass, then campaign clawback pulls the rest of the wave and retro-hunt cleans what slipped in earlier.",
+    body: "The average breach takes 241 days to identify and contain. On connected Gmail, Cordon checks new mail every few minutes and quarantines a confirmed threat on its next pass, then campaign clawback pulls the rest of the wave and retro-hunt cleans what slipped in earlier.",
     earlyAccess: true,
   },
   {

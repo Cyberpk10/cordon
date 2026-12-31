@@ -65,7 +65,7 @@ const ACCESS_CONTROLS = [
 ];
 
 const TESTING = [
-  "Over 800 automated tests run before every release, including a dedicated adversarial suite.",
+  "Over 1,700 automated tests, including a dedicated adversarial suite.",
   "We run adversarial tests against our own detection engine, using real-world attacker techniques, to measure what it catches and what it misses.",
   "We also test it against harder, nation-state-style attack scenarios to find the limits of what it can detect.",
 ];
