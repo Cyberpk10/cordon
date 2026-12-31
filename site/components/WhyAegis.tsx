@@ -3,9 +3,9 @@ import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
 
 const CHECKLIST = [
-  "Real-time phishing verdicts, not just SPF/DKIM checks",
-  "Behavioral baselines per user, not static thresholds",
-  "Autonomous containment with a hard confidence floor and kill switch",
+  "Phishing, BEC, and hidden AI-injection verdicts, not just SPF/DKIM checks",
+  "Per-sender baselines that catch compromised, authenticated senders",
+  "Autonomous quarantine on connected Gmail (early access), with a hard confidence floor and kill switch",
   "Every action auto-mapped to MITRE, NIST, ISO, and SOC 2",
   "One-click, board-ready and audit-ready evidence packs",
 ];

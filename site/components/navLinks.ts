@@ -1,5 +1,5 @@
 // Trimmed to the essentials so the desktop nav fits on one line. The remaining homepage
-// sections (Early Warning, Training, Product Tour, Autonomy) are still reachable by
+// sections (Product Tour, Autonomy, Roadmap) are still reachable by
 // scrolling the single page, right after Platform. `route` entries render as next/link;
 // the rest are plain hash anchors, as they always were.
 export const NAV_LINKS = [

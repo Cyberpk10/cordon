@@ -1,24 +1,33 @@
 import {
   Mail,
   BrainCircuit,
-  Radar,
-  FileCheck2,
-  Bot,
-  Gauge,
-  Globe,
-  FileBarChart,
   EyeOff,
+  Globe,
+  ShieldCheck,
+  Network,
+  FileCheck2,
+  FileBarChart,
 } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
 import ScreenshotFrame from "@/components/ScreenshotFrame";
+import { EarlyAccessTag } from "@/components/CaseForCordon";
+import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
-const CARDS = [
+// The core only: detect email threats, contain them, prove it. Secondary features live in the
+// Roadmap section (components/Roadmap.tsx), not here.
+const CARDS: {
+  icon: typeof Mail;
+  title: string;
+  description: string;
+  tagline?: string;
+  earlyAccess?: boolean;
+}[] = [
   {
     icon: Mail,
-    title: "Phishing Analysis",
+    title: "Phishing & BEC Analysis",
     description:
-      "Deterministic and LLM-assisted analysis of headers, links, attachments, and auth results. Malicious verdicts in under 2 seconds.",
+      "Deterministic and LLM-assisted analysis of headers, links, attachments, and auth results, including compromised senders that pass SPF/DKIM/DMARC. Verdicts typically arrive in under 2 seconds in our own testing.",
   },
   {
     icon: BrainCircuit,
@@ -27,28 +36,10 @@ const CARDS = [
       "Cordon's AI reasons about the intent behind a message, catching AI-generated and polished social-engineering lures that pattern-matching misses, as a bounded signal that supports the verdict without ever overriding the deterministic core.",
   },
   {
-    icon: Radar,
-    title: "Intrusion & Exfiltration",
+    icon: EyeOff,
+    title: "Hidden AI-Injection Attacks",
     description:
-      "Behavioral baselines (UEBA) catch impossible travel, brute force, mass access, and data exfiltration, tuned to each user's normal, not a static rule.",
-  },
-  {
-    icon: FileCheck2,
-    title: "Compliance Evidence",
-    description:
-      "Every detection auto-maps to MITRE ATT&CK, NIST CSF 2.0, ISO 27001, and SOC 2, exportable as a signed audit pack.",
-  },
-  {
-    icon: Bot,
-    title: "Analyst Copilot",
-    description:
-      'Ask questions of your own threat data in plain English. Cordon\'s copilot answers from your cases and events, not the open internet, so "which accounts had failed logins this week" becomes a straight answer.',
-  },
-  {
-    icon: Gauge,
-    title: "Continuous Control Monitoring",
-    description:
-      "Cordon watches whether each compliance control is still producing evidence and flags control drift the moment coverage lapses, so an audit gap surfaces when it happens, not at audit time.",
+      "Attackers now hide instructions inside emails — invisible text, zero-width characters, and encoded payloads — to hijack the AI assistants that read your inbox. Cordon inspects the raw email, flags these hidden-instruction payloads, and maps them to MITRE ATT&CK.",
   },
   {
     icon: Globe,
@@ -57,18 +48,31 @@ const CARDS = [
       "Every sender, link, domain, and IP is checked against known-bad threat-intel feeds. A match against real attacker infrastructure raises the verdict on its own, with the feed and date cited as evidence.",
   },
   {
+    icon: ShieldCheck,
+    title: "Autonomous Quarantine",
+    description:
+      "Confirmed phishing is moved out of the inbox on its own, behind a hard confidence floor: one message per signed decision, rate-limited, reversible in one tap, and never deleted.",
+    earlyAccess: true,
+  },
+  {
+    icon: Network,
+    title: "Campaign Clawback & Retro-Hunt",
+    description:
+      "Catch one phish and Cordon finds its siblings, each re-checked on its own; when a new indicator turns up, it sweeps recent mail for anything that slipped in earlier.",
+    earlyAccess: true,
+  },
+  {
+    icon: FileCheck2,
+    title: "Compliance Evidence",
+    description:
+      "Every detection auto-maps to MITRE ATT&CK, NIST CSF 2.0, ISO 27001, and SOC 2 controls, exportable as an audit-ready evidence pack.",
+  },
+  {
     icon: FileBarChart,
     title: "Security & Compliance Reporting",
     description:
       "One click turns Cordon's detections, risk, and control coverage into a board- and auditor-ready report, mapped to ISO 27001, NIST CSF, SOC 2, and MITRE ATT&CK, and exportable as a branded PDF. The work that protects you, packaged as the evidence that proves it.",
     tagline: "Catches phishing like a top analyst. Reports it like an auditor.",
-  },
-  {
-    icon: EyeOff,
-    title: "Catches hidden AI-injection attacks",
-    description:
-      "Attackers now hide instructions inside emails — invisible text, zero-width characters, and encoded payloads — to hijack the AI assistants that read your inbox. Cordon inspects the raw email, flags these hidden-instruction payloads, and maps them to MITRE ATT&CK.",
-    badge: "New",
   },
 ];
 
@@ -82,8 +86,8 @@ export default function PlatformCards({
       <div className="mx-auto max-w-7xl px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
           <SectionHeading
-            title={<>One platform, one AI engine</>}
-            lede={<>Every detection surface shares the same reasoning engine, the same evidence trail, and the same guardrails.</>}
+            title={<>Detect. Contain. Prove it.</>}
+            lede={<>The core of Cordon: email threat detection, autonomous containment, and evidence your auditors can use, on one reasoning engine and one evidence trail.</>}
           />
         </Reveal>
 
@@ -105,13 +109,9 @@ export default function PlatformCards({
                   />
                 </div>
                 <div>
-                  <h3 className="flex items-center gap-2 text-base font-semibold text-fg">
+                  <h3 className="flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold text-fg">
                     {card.title}
-                    {card.badge && (
-                      <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-accent-text">
-                        {card.badge}
-                      </span>
-                    )}
+                    {card.earlyAccess && <EarlyAccessTag />}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
                     {card.description}
@@ -126,6 +126,12 @@ export default function PlatformCards({
             </Reveal>
           ))}
         </div>
+
+        <Reveal y={12}>
+          <p className="mt-8 max-w-3xl text-sm leading-relaxed text-fg-muted">
+            {AUTONOMY_SCOPE_NOTE}
+          </p>
+        </Reveal>
 
         {hasSecurityComplianceReportSample && (
           <Reveal className="mt-16 flex flex-col items-center" y={20}>

@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Reveal from "@/components/motion/Reveal";
 import { EarlyAccessTag } from "@/components/CaseForCordon";
 import { DEMO_MAILTO } from "@/components/navLinks";
+import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
 export const metadata: Metadata = {
   title: "Pricing | Cordon",
@@ -39,7 +40,7 @@ const PLANS: Plan[] = [
     features: [
       { label: "Phishing & BEC detection" },
       { label: "Email analysis" },
-      { label: "Analyst Copilot" },
+      { label: "Hidden AI-injection detection" },
       { label: "Compliance mapping (MITRE, NIST, ISO, SOC 2)" },
       { label: "Threat alerts" },
     ],
@@ -188,9 +189,7 @@ export default function PricingPage() {
 
             <Reveal y={12}>
               <p className="mx-auto mt-10 max-w-3xl text-center text-sm leading-relaxed text-fg-muted">
-                Features tagged early access currently run on connected Gmail through our
-                early-access program while our Google security review (CASA) is underway.
-                Detection, analysis, deception, and alerting are available now.
+                {AUTONOMY_SCOPE_NOTE}
               </p>
             </Reveal>
           </div>

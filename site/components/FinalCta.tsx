@@ -17,7 +17,7 @@ export default function FinalCta() {
         <div className="relative">
           <span className="pill">
             <span aria-hidden className="pill-dot" />
-            Design-partner program
+            Early access — design partners wanted
           </span>
           <h2 className="mt-6 text-4xl text-fg sm:text-5xl">
             Help shape Cordon: get early access

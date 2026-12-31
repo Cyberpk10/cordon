@@ -350,7 +350,7 @@ export default function EmailPlayground() {
           />
         </Reveal>
 
-        <Reveal delay={0.1} className="mt-12 grid gap-3 sm:grid-cols-3">
+        <Reveal delay={0.1} className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
           {PLAYGROUND_SAMPLES.map((s) => {
             const isSelected = s.key === selectedKey;
             const vStyle = VERDICT_STYLES[s.verdict];
@@ -377,7 +377,7 @@ export default function EmailPlayground() {
           })}
         </Reveal>
 
-        <Reveal delay={0.15} y={28} className="mt-8 grid gap-6 lg:grid-cols-2 lg:items-start">
+        <Reveal delay={0.15} y={28} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:items-start">
           <div className="card overflow-hidden">
             <WindowChrome title="Inbox preview" />
             <div className="space-y-2 border-b border-line px-6 py-5 text-sm">

@@ -1,7 +1,7 @@
 import Reveal from "@/components/motion/Reveal";
 
 const STATS = [
-  { value: "<2s", label: "to a verdict", sub: "from upload to verdict" },
+  { value: "<2s", label: "to a verdict", sub: "upload to verdict, in our own testing" },
   {
     value: "4",
     label: "frameworks mapped",

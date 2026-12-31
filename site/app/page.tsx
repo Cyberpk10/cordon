@@ -6,12 +6,10 @@ import VideoDemo from "@/components/VideoDemo";
 import EmailPlayground from "@/components/EmailPlayground";
 import StatStrip from "@/components/StatStrip";
 import PlatformCards from "@/components/PlatformCards";
-import EarlyWarning from "@/components/EarlyWarning";
-import PhishingSimulation from "@/components/PhishingSimulation";
-import Investigation from "@/components/Investigation";
 import ProductTour from "@/components/ProductTour";
 import WhyAegis from "@/components/WhyAegis";
 import AutonomyBand from "@/components/AutonomyBand";
+import Roadmap from "@/components/Roadmap";
 import AboutFounder from "@/components/AboutFounder";
 import FinalCta from "@/components/FinalCta";
 import Footer from "@/components/Footer";
@@ -33,15 +31,13 @@ export default function Home() {
         <PlatformCards
           hasSecurityComplianceReportSample={screenshots.securityComplianceReportSample}
         />
-        <EarlyWarning />
-        <PhishingSimulation />
-        <Investigation />
         <ProductTour
           hasAnalyzeMalicious={screenshots.analyzeMalicious}
           hasDashboard={screenshots.dashboard}
         />
         <WhyAegis />
         <AutonomyBand />
+        <Roadmap />
         <AboutFounder />
         <FinalCta />
       </main>

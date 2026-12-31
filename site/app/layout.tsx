@@ -20,7 +20,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Cordon: AI-Native Defensive Security Platform",
   description:
-    "Cordon analyzes every email in real time, contains threats autonomously within guardrails you control, and turns every detection into audit-ready evidence mapped to MITRE ATT&CK, NIST CSF, ISO 27001, and SOC 2.",
+    "Cordon detects phishing, BEC, and hidden AI-injection attacks, quarantines confirmed threats in connected Gmail (early access), and turns every detection into audit-ready evidence mapped to MITRE ATT&CK, NIST CSF, ISO 27001, and SOC 2.",
   icons: {
     icon: [{ url: "/favicon-32.png", sizes: "32x32", type: "image/png" }],
     apple: [

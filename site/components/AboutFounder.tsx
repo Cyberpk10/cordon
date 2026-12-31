@@ -1,6 +1,7 @@
 import { BadgeCheck } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { ASSURANCE_STATUS } from "@/lib/claims";
 
 const SKILL_GROUPS = [
   {
@@ -112,9 +113,14 @@ export default function AboutFounder() {
           </div>
 
           <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-accent-text">
-            <BadgeCheck className="h-4 w-4" />
-            Certified ISO/IEC 27001 Lead Auditor &middot; GRC Mastery
+            <BadgeCheck aria-hidden className="h-4 w-4" />
+            Founder&rsquo;s credential: ISO/IEC 27001 Lead Auditor &middot; GRC Mastery
           </div>
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-fg-muted">
+            The Lead Auditor certification is Pk&rsquo;s personal credential, not a
+            certification of Cordon. Cordon itself is not ISO 27001 or SOC 2 certified.
+            Cordon&rsquo;s status: {ASSURANCE_STATUS}
+          </p>
         </Reveal>
 
         <Reveal

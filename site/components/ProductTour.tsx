@@ -211,12 +211,12 @@ const STEPS = [
   {
     title: "Audit Mode",
     description:
-      "One click turns months of detections into a signed, framework-organized evidence pack.",
+      "One click turns months of detections into a framework-organized evidence pack.",
   },
   {
     title: "Autonomous response",
     description:
-      "Graduated autonomy contains threats automatically, with a hard kill switch always in reach.",
+      "Graduated autonomy quarantines confirmed threats in connected Gmail (early access), with a hard kill switch always in reach.",
   },
 ];
 
@@ -235,7 +235,7 @@ export default function ProductTour({
         <Reveal className="mx-auto max-w-2xl text-center">
           <SectionHeading
             title={<>See Cordon in five steps</>}
-            lede={<>From a landed phish to a signed audit pack: walk through the whole lifecycle.</>}
+            lede={<>From a landed phish to an audit-ready evidence pack: walk through the whole lifecycle.</>}
           />
         </Reveal>
 

@@ -4,11 +4,10 @@ import Reveal from "@/components/motion/Reveal";
 
 const PLATFORM_LINKS = [
   { label: "Email Threat Detection", href: "/#platform" },
-  { label: "Early Warning", href: "/#early-warning" },
-  { label: "Phishing Simulation & Training", href: "/#simulation" },
+  { label: "Autonomous Quarantine", href: "/capabilities" },
   { label: "Compliance Evidence", href: "/#platform" },
   { label: "Security & Compliance Reporting", href: "/#platform" },
-  { label: "Investigation", href: "/#investigation" },
+  { label: "Roadmap", href: "/#roadmap" },
   { label: "Security & Trust", href: "/security" },
 ];
 

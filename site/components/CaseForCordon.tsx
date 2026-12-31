@@ -1,14 +1,15 @@
 import { ClipboardCheck, Hand, ScanSearch, Timer } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
 // Industry figures only: none of these describe Cordon's own performance.
-const STATS: { value: string; unit?: string; line: string }[] = [
+const STATS: { value: string; unit?: string; line: string; source?: string }[] = [
   { value: "60%", line: "of breaches involve the human element, most often email." },
   { value: "16%", line: "phishing is the #1 way attackers break in." },
-  { value: "$4.44M", line: "average cost of a data breach ($10.22M in the US)." },
+  { value: "$4.44M", line: "average cost of a data breach ($10.22M in the US).", source: "IBM, 2025" },
   { value: "254", unit: "days", line: "average time a phishing breach goes undetected and uncontained." },
-  { value: "$2.77B", line: "lost to business email compromise in a single year." },
+  { value: "$2.77B", line: "lost to business email compromise in a single year.", source: "FBI IC3, 2024" },
 ];
 
 const RESPONSES = [
@@ -19,19 +20,19 @@ const RESPONSES = [
   },
   {
     icon: Timer,
-    title: "Acts in seconds, not months.",
-    body: "Industry average dwell time is 254 days; Cordon quarantines a confirmed threat the moment it lands, then campaign clawback pulls the rest of the wave and retro-hunt cleans what slipped in earlier.",
+    title: "Acts in minutes, not months.",
+    body: "Industry average dwell time is 254 days. On connected Gmail, Cordon checks new mail every few minutes and quarantines a confirmed threat on its next pass, then campaign clawback pulls the rest of the wave and retro-hunt cleans what slipped in earlier.",
     earlyAccess: true,
   },
   {
     icon: ClipboardCheck,
     title: "Turns response into audit evidence.",
-    body: "Every detection and action maps to MITRE ATT&CK, NIST, ISO 27001, and SOC 2, exportable as a signed audit pack.",
+    body: "Every detection and action maps to MITRE ATT&CK, NIST, ISO 27001, and SOC 2, exportable as an audit-ready evidence pack.",
   },
   {
     icon: Hand,
     title: "Keeps humans in control.",
-    body: "Every autonomous action is signed, logged, reversible in one tap, and one button from a full stop.",
+    body: "Every quarantine is signed, logged, reversible in one tap, and one button from a full stop.",
   },
 ];
 
@@ -77,6 +78,11 @@ export default function CaseForCordon() {
               </p>
               <div aria-hidden className="mt-5 h-px w-10 bg-accent" />
               <p className="mt-4 text-sm leading-relaxed text-fg-secondary">{stat.line}</p>
+              {stat.source && (
+                <p className="mt-auto pt-3 text-[11px] tracking-wide text-fg-muted">
+                  Source: {stat.source}
+                </p>
+              )}
             </Reveal>
           ))}
         </ul>
@@ -115,9 +121,7 @@ export default function CaseForCordon() {
 
         <Reveal y={12}>
           <p className="mt-8 max-w-3xl text-sm leading-relaxed text-fg-muted">
-            Autonomous quarantine, campaign clawback, and retro-hunt currently run on connected
-            Gmail through our early-access program while our Google security review (CASA) is
-            underway. Detection, analysis, deception, and alerting are available now.
+            {AUTONOMY_SCOPE_NOTE}
           </p>
         </Reveal>
       </div>

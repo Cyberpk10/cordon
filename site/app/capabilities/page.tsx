@@ -12,6 +12,8 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Reveal from "@/components/motion/Reveal";
 import { DEMO_MAILTO } from "@/components/navLinks";
+import { EarlyAccessTag } from "@/components/CaseForCordon";
+import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
 export const metadata: Metadata = {
   title: "Capabilities — Cordon",
@@ -23,7 +25,7 @@ const CAPABILITIES = [
     icon: ShieldCheck,
     title: "Autonomous quarantine",
     description:
-      "Cordon moves confirmed phishing out of the inbox on its own. Every action is cryptographically signed, scoped to a single message, rate-limited, reversible in one tap, and killable instantly. It never deletes.",
+      "On connected Gmail, Cordon moves confirmed phishing out of the inbox on its own. Every action is cryptographically signed, scoped to a single message, rate-limited, reversible in one tap, and killable instantly. It never deletes.",
   },
   {
     icon: Network,
@@ -67,8 +69,6 @@ const CAPABILITIES = [
 // directly beneath them, before the rest of the grid.
 const REMEDIATION_COUNT = 3;
 
-const AVAILABILITY_NOTE =
-  "Autonomous remediation currently runs on connected Gmail through our early-access program while our Google security review (CASA) is underway. Detection, analysis, deception, and alerting are available now.";
 
 function CapabilityGrid({ items, offset }: { items: typeof CAPABILITIES; offset: number }) {
   return (
@@ -87,7 +87,10 @@ function CapabilityGrid({ items, offset }: { items: typeof CAPABILITIES; offset:
               <item.icon aria-hidden className="h-5 w-5 text-accent-text" strokeWidth={1.5} />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-fg">{item.title}</h3>
+              <h3 className="flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold text-fg">
+                {item.title}
+                {offset + i < REMEDIATION_COUNT && <EarlyAccessTag />}
+              </h3>
               <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
                 {item.description}
               </p>
@@ -114,8 +117,9 @@ export default function CapabilitiesPage() {
               Aggressive defense you can audit.
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg-secondary">
-              Cordon doesn&rsquo;t just flag phishing — it acts on it. Autonomously, inside
-              least-privilege limits, with every action signed, logged, and reversible.
+              Cordon doesn&rsquo;t just flag phishing — on connected Gmail in early access, it
+              acts on it, inside least-privilege limits, with every quarantine signed, logged,
+              and reversible.
             </p>
           </Reveal>
         </section>
@@ -127,7 +131,7 @@ export default function CapabilitiesPage() {
             </h2>
             <CapabilityGrid items={CAPABILITIES.slice(0, REMEDIATION_COUNT)} offset={0} />
             <Reveal y={12}>
-              <p className="py-8 text-sm leading-relaxed text-fg-muted">{AVAILABILITY_NOTE}</p>
+              <p className="py-8 text-sm leading-relaxed text-fg-muted">{AUTONOMY_SCOPE_NOTE}</p>
             </Reveal>
             <CapabilityGrid
               items={CAPABILITIES.slice(REMEDIATION_COUNT)}

@@ -16,11 +16,12 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { ASSURANCE_STATUS, AUTONOMY_SCOPE_NOTE, FOUNDER_CREDENTIAL } from "@/lib/claims";
 
 export const metadata: Metadata = {
   title: "Security & Trust | Cordon",
   description:
-    "How Cordon protects customer data, tests itself, and maps every detection to compliance frameworks. Built by a certified ISO/IEC 27001 Lead Auditor.",
+    "How Cordon protects customer data, tests itself, and maps every detection to compliance frameworks. Founded by an ISO/IEC 27001 Lead Auditor; Cordon's SOC 2 and independent penetration test are in progress.",
 };
 
 const DATA_PROTECTION = [
@@ -102,9 +103,10 @@ export default function SecurityPage() {
               Security &amp; Trust
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg-secondary">
-              Cordon is built by a certified ISO/IEC 27001 Lead Auditor, so security and
-              compliance are not afterthoughts. They are the product. Here is how we protect
-              your data and hold ourselves accountable.
+              {FOUNDER_CREDENTIAL}, so security and compliance are not afterthoughts. That
+              certification is the founder&rsquo;s own, not Cordon&rsquo;s. Here is how we
+              protect your data, where we stand on independent assurance, and how we hold
+              ourselves accountable.
             </p>
           </Reveal>
         </section>
@@ -175,8 +177,9 @@ export default function SecurityPage() {
               ))}
             </ul>
             <p className="mt-8 border-t border-line pt-8 text-base leading-relaxed text-fg-secondary">
-              We publish what we catch and what we miss, because a security vendor that hides
-              its blind spots is a security risk.
+              These are internal tests, not independent or customer results. We record what
+              we catch and what we miss, because a security vendor that hides its blind spots
+              is a security risk.
             </p>
           </Reveal>
         </section>
@@ -211,7 +214,8 @@ export default function SecurityPage() {
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-accent-text" />
                 <p className="text-base text-fg-secondary">
                   Every detection auto-maps to ISO 27001, NIST CSF 2.0, SOC 2, and MITRE
-                  ATT&amp;CK, and is exportable as audit evidence.
+                  ATT&amp;CK, and is exportable as audit evidence. That mapping is a product
+                  feature for your audits; it is not a certification of Cordon.
                 </p>
               </div>
 
@@ -219,12 +223,16 @@ export default function SecurityPage() {
                 <Clock className="mt-0.5 h-5 w-5 shrink-0 text-fg-muted" />
                 <div>
                   <span className="inline-flex items-center rounded-full border border-line-strong bg-surface-raised/70 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-fg-secondary">
-                    On our roadmap
+                    In progress
                   </span>
                   <p className="mt-3 text-base text-fg-secondary">
-                    SOC 2 Type II is on our near-term roadmap, as is an independent
-                    third-party penetration test. We will update this page as each is
-                    completed.
+                    {ASSURANCE_STATUS} Cordon is not ISO 27001 or SOC 2 certified today, and
+                    has not yet completed an independent penetration test. We will update this
+                    page as each is completed.
+                  </p>
+                  <p className="mt-3 text-sm text-fg-muted">
+                    {FOUNDER_CREDENTIAL}: a personal certification held by our founder, not an
+                    attestation of Cordon.
                   </p>
                 </div>
               </div>
@@ -293,8 +301,8 @@ export default function SecurityPage() {
         <div className="bg-surface-page pb-16">
           <div className="mx-auto max-w-4xl px-6 text-center">
             <p className="text-sm text-fg-muted">
-              Cordon is in early access. This page reflects our current posture and will be
-              kept current as it evolves.
+              Cordon is in early access. {AUTONOMY_SCOPE_NOTE} This page reflects our current
+              posture and will be kept current as it evolves.
             </p>
           </div>
         </div>

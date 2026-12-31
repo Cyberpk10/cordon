@@ -2,6 +2,7 @@ import Link from "next/link";
 import HeroPanel from "@/components/HeroPanel";
 import Reveal from "@/components/motion/Reveal";
 import { DEMO_MAILTO } from "@/components/navLinks";
+import { ASSURANCE_STATUS, FOUNDER_CREDENTIAL } from "@/lib/claims";
 
 export default function Hero() {
   return (
@@ -14,7 +15,7 @@ export default function Hero() {
         aria-hidden
       />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 pt-20 pb-24 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pt-36 lg:pb-36">
+      <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-16 px-6 pt-20 pb-24 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pt-36 lg:pb-36">
         <div className="min-w-0 max-w-2xl lg:max-w-none">
           <Reveal>
             <span className="pill">
@@ -25,18 +26,19 @@ export default function Hero() {
           </Reveal>
 
           <Reveal delay={0.08}>
-            <h1 className="mt-8 text-5xl text-fg sm:text-6xl lg:text-[3.4rem] xl:text-[4.25rem]">
-              <span className="xl:whitespace-nowrap">Autonomous defense,</span>
+            <h1 className="mt-8 text-[2.6rem] leading-[1.08] text-fg sm:text-6xl lg:text-[3rem] xl:text-[3.6rem]">
+              <span>Catches it like an analyst.</span>
               <br />
-              <em className="display-italic">by design.</em>
+              <em className="display-italic">Reports it like an auditor.</em>
             </h1>
           </Reveal>
 
           <Reveal delay={0.16}>
             <p className="mt-6 max-w-[29rem] text-lg leading-relaxed text-fg-secondary">
-              Cordon detects phishing and business-email compromise, then quarantines it on
-              its own — every action signed, logged, and reversible. Defensive AI you can
-              actually audit.
+              Cordon detects phishing, business-email compromise, and hidden AI-injection
+              attacks, quarantines confirmed threats in connected Gmail, and maps every
+              detection to ISO 27001, NIST CSF, SOC 2, and MITRE ATT&amp;CK as audit-ready
+              evidence.
             </p>
           </Reveal>
 
@@ -50,6 +52,17 @@ export default function Hero() {
             <Link href="/capabilities" className="btn btn-ghost btn-lg">
               See capabilities
             </Link>
+          </Reveal>
+
+          <Reveal delay={0.3}>
+            <p className="mt-8 max-w-[29rem] text-sm leading-relaxed text-fg-muted">
+              Autonomous quarantine runs on connected Gmail in early access today, and expands
+              as Google app verification (CASA) completes.
+            </p>
+            <p className="mt-3 max-w-[29rem] text-xs leading-relaxed text-fg-muted">
+              {FOUNDER_CREDENTIAL} (the founder&rsquo;s personal certification). Cordon:{" "}
+              {ASSURANCE_STATUS}
+            </p>
           </Reveal>
         </div>
 

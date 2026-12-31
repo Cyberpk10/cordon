@@ -2,6 +2,7 @@ import { Layers, Undo2, ShieldOff, Power, ScrollText } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
 import SectionHeading from "@/components/ui/SectionHeading";
 import FeaturePills from "@/components/ui/FeaturePills";
+import { AUTONOMY_SCOPE_NOTE } from "@/lib/claims";
 
 const BADGES = [
   { icon: Layers, label: "Graduated levels (L0-L3)" },
@@ -21,6 +22,10 @@ export default function AutonomyBand() {
         />
 
         <FeaturePills items={BADGES} centered />
+
+        <p className="mx-auto mt-8 max-w-3xl text-sm leading-relaxed text-fg-muted">
+          {AUTONOMY_SCOPE_NOTE}
+        </p>
       </Reveal>
     </section>
   );
