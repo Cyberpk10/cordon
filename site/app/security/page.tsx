@@ -66,8 +66,8 @@ const ACCESS_CONTROLS = [
 
 const TESTING = [
   "Over 800 automated tests run before every release, including a dedicated adversarial suite.",
-  "A daily red-team program attacks our own detection engine with real-world attacker techniques, scored honestly, including what we miss.",
-  "A monthly nation-state / APT “ceiling” test measures our frontier limits.",
+  "We run adversarial tests against our own detection engine, using real-world attacker techniques, to measure what it catches and what it misses.",
+  "We also test it against harder, nation-state-style attack scenarios to find the limits of what it can detect.",
 ];
 
 const AI_HARDENING = [
